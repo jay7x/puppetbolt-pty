@@ -165,6 +165,7 @@ Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Vari
 #### `PTY::IO.set_expected_prompt(param1)`
 
 Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
+A String is treated as a regular expression, so escape special characters.
 
 Returns: `Regexp`
 
@@ -179,7 +180,7 @@ Data type: `Variant[Regexp, String]`
 #### `PTY::IO.expect(param1, param2)`
 
 Wait for a pattern to appear (or until timeout expires). Fails if the
-process exits first.
+process exits first. A String pattern is treated as a regular expression.
 
 Returns: `Variant[String, Undef]`
 

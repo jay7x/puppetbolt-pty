@@ -107,6 +107,21 @@ risk!
   }
 ```
 
+### Prompts and patterns
+
+`set_expected_prompt()` and `expect()` treat a string as a regular expression,
+like Puppet's `=~` does. For example, `'$ '` doesn't match a `$ ` prompt, as `$`
+means the end of a line. Escape special characters, preferably in a Regexp
+literal:
+
+```puppet
+  $pty.set_expected_prompt(/\$ /)           # $
+  $pty.set_expected_prompt(/\(config\)# /)  # (config)#
+```
+
+A double-quoted string such as `"\$ "` loses the backslash before it gets to the
+regular expression.
+
 ### Handling process exit
 
 `expect()`, `pwp()`, `pwp_until()` and `type_in()` fail with a

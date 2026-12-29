@@ -21,9 +21,10 @@
 #   after the process has exited.
 # @method set_expected_prompt(prompt)
 #   Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
+#   A String is treated as a regular expression, so escape special characters.
 # @method expect(pattern, opts)
 #   Wait for a pattern to appear (or until timeout expires). Fails if the
-#   process exits first.
+#   process exits first. A String pattern is treated as a regular expression.
 # @method pwp(msg, opts)
 #   Send a message, wait for the prompt and return the text received. Fails if
 #   the process exits first.

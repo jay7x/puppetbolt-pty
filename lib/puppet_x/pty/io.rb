@@ -41,7 +41,7 @@ module PuppetX
       end
 
       # Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods
-      # @param prompt The prompt to expect (as a String or Regexp)
+      # @param prompt The prompt to expect (as a Regexp, or a String treated as one)
       # @return The prompt as a Regexp object
       def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
         @stale_prompts = 0
@@ -106,7 +106,7 @@ module PuppetX
       end
 
       # Wait for a pattern to appear (or until timeout expires)
-      # @param pattern Pattern to look for
+      # @param pattern Pattern to look for (as a Regexp, or a String treated as one)
       # @param opts Options hash
       # @option opts timeout How long to look for the pattern, in total
       # @return The text received on success
