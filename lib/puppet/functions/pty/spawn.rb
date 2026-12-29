@@ -15,13 +15,24 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # Spawns the specified command on a newly allocated pty (block form).
   #
   # @param cmd
-  #   The command to spawn.
+  #   Either an array of the program and its arguments, run without a shell, or
+  #   a command line string, run by the shell if it uses shell syntax.
+  # @param opts
+  #   Options hash.
+  # @option opts [Hash] env Environment variables to set for the command, on top of the
+  #   inherited ones. Undef value removes a variable.
+  # @option opts [String] encoding Encoding used by the command or device, e.g.
+  #   `ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
+  #   The plan still sends and receives UTF-8 strings.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
-  #   command executed.
+  #   command executed. The process executed is terminated on block exit (see
+  #   `close()` of PTY::IO).
+  # @return Block result.
   #
-  # @example Spawn /bin/sh and get the hostname
-  #   pty::spawn(['/bin/sh', '--norc']) |$pty| {
+  # @example Spawn a shell and get the hostname
+  #   pty::spawn(['/bin/bash', '--norc', '--noediting']) |$pty| {
+  #     $pty.set_raw()
   #     $pty.puts('export PS1="pty::io$ "')
   #     $pty.read()
   #     $pty.set_expected_prompt(/\Rpty::io\$ /)
@@ -29,19 +40,29 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   }
   #
   dispatch :spawn_with_block do
-    param 'Array[String[1]]', :cmd
+    param 'Variant[String[1], Array[String[1], 1]]', :cmd
+    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]', :opts
     block_param 'Callable[PTY::IO]', :block
-    return_type 'Undef'
+    return_type 'Any'
   end
 
   # Spawns the specified command on a newly allocated pty (non-block form).
   #
   # @param cmd
-  #   The command to spawn.
-  # @return The PTY::IO object
+  #   Either an array of the program and its arguments, run without a shell, or
+  #   a command line string, run by the shell if it uses shell syntax.
+  # @param opts
+  #   Options hash.
+  # @option opts [Hash] env Environment variables to set for the command, on top of the
+  #   inherited ones. Undef value removes a variable.
+  # @option opts [String] encoding Encoding used by the command or device, e.g.
+  #   `ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
+  #   The plan still sends and receives UTF-8 strings.
+  # @return The PTY::IO object.
   #
-  # @example Spawn /bin/sh and get the hostname
-  #   $pty = pty::spawn(['/bin/sh', '--norc'])
+  # @example Spawn a shell and get the hostname
+  #   $pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
+  #   $pty.set_raw()
   #   $pty.puts('export PS1="pty::io$ "')
   #   $pty.read()
   #   $pty.set_expected_prompt(/\Rpty::io\$ /)
@@ -49,27 +70,27 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   $pty.close()
   #
   dispatch :spawn do
-    param 'Array[String[1]]', :cmd
+    param 'Variant[String[1], Array[String[1], 1]]', :cmd
+    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]', :opts
     return_type 'PTY::IO'
   end
 
-  def spawn_with_block(cmd)
-    fail_if_not_in_plan
-
-    PTY.spawn(*cmd) do |input, output, pid|
-      pty_io = PuppetX::PTY::IO.new
-      pty_io.private_init(input, output, pid)
-      yield pty_io
-    end
-    nil
+  def spawn_with_block(cmd, opts = {})
+    pty_io = spawn(cmd, opts)
+    yield pty_io
+  ensure
+    pty_io&.close
   end
 
-  def spawn(cmd)
+  def spawn(cmd, opts = {})
     fail_if_not_in_plan
 
-    (input, output, pid) = PTY.spawn(*cmd)
+    # A lone string is run by the shell, the [path, argv0] form never is
+    argv = cmd.is_a?(String) ? [cmd] : [[cmd.first, cmd.first], *cmd.drop(1)]
+    codec = PuppetX::PTY::Codec.new(opts['encoding']) # A bad name must fail before spawning
+    (input, output, pid) = PTY.spawn(opts['env'] || {}, *argv)
     pty_io = PuppetX::PTY::IO.new
-    pty_io.private_init(input, output, pid)
+    pty_io.private_init(input, output, pid, codec)
   end
 
   # Ensure the function is not called in an `apply()` block

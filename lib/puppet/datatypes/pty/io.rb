@@ -7,27 +7,38 @@
 # to be created manually.
 #
 # @method check
-#   Check if the process is alive.
+#   Check if the process is alive. Returns Undef if it is, or its exit code
+#   otherwise (128 + signal number if it was killed by a signal).
 # @method close
-#   Close streams and kill the process spawned.
+#   Close streams and terminate the process spawned, with SIGKILL if SIGTERM is
+#   not enough. Returns the exit code as `check()` does.
 # @method write(msg)
-#   Send a message as-is.
+#   Send a message as-is, converted to the device encoding (see `pty::spawn()`).
+#   Sending fails with a `pty/encoding-error` if that encoding can't represent
+#   the message. Received bytes which are invalid in it are replaced by U+FFFD,
+#   as is a multibyte character stalled for more than a second.
 # @method puts(msg)
 #   Send a message with terminating line feed appended.
 # @method read(opts)
-#   Read the input if any.
+#   Read the input if any. Returns an empty string if there is none, including
+#   after the process has exited.
 # @method set_expected_prompt(prompt)
 #   Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
+#   A String is treated as a regular expression, so escape special characters.
 # @method expect(pattern, opts)
-#   Wait for a pattern to appear (or until timeout expires).
+#   Wait for a pattern to appear (or until timeout expires). Fails if the
+#   process exits first. A String pattern is treated as a regular expression.
 # @method pwp(msg, opts)
-#   Send a message, wait for the prompt and return the text received.
-# @method pwp_until(msg, prompt, opts)
+#   Send a message, wait for the prompt and return the text received. Fails if
+#   the process exits first.
+# @method pwp_until(msg, pattern, opts)
 #   Send the message, wait for the prompt, check for the pattern, repeat if not
-#   found.
+#   found. Fails if the process exits while waiting for the prompt.
 # @method type_in(msg, opts)
 #   Send a message by typing a char and waiting for it to be echoed back by
-#   console before typing a next one.
+#   console before typing a next one. Fails if the process exits while typing.
+#   The `timeout` option is how long to wait for each echo (30 seconds by
+#   default), Undef is returned if it expires.
 # @method set_raw
 #   Switch the pty to raw mode.
 # @method set_cooked
@@ -42,43 +53,50 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
     attributes => {},
     functions => {
       check => Callable[[], Variant[Integer, Undef]],
-      close => Callable[[], Variant[Integer, Undef]],
+      close => Callable[[], Integer],
       write => Callable[[String[1]], Integer],
       puts => Callable[[String], Undef],
       read => Callable[[
         Struct[{
-          maxlen => Optional[Integer[0]],
-          timeout => Optional[Variant[Integer[0], Float]]
+          maxlen => Optional[Integer[1]],
+          timeout => Optional[Variant[Integer[0], Float[0.0]]]
         }],
-        0, 1], Variant[String, Undef]
+        0, 1], String
       ],
       set_expected_prompt => Callable[[Variant[Regexp, String]], Regexp],
       expect => Callable[[
         Variant[Regexp, String[1]],
         Struct[{
-          timeout => Optional[Variant[Integer, Float]]
+          timeout => Optional[Variant[Integer[0], Float[0.0]]]
         }],
         1, 2], Variant[String, Undef]
       ],
       pwp => Callable[[
         String[1],
         Struct[{
-          timeout => Optional[Variant[Integer, Float]],
+          timeout => Optional[Variant[Integer[0], Float[0.0]]],
           keep_prompt => Optional[Boolean],
         }],
         1, 2], Variant[String, Undef]
       ],
       pwp_until => Callable[[
         String[1],
-        Regexp,
+        Variant[Regexp, String[1]],
         Struct[{
-          interval => Optional[Variant[Integer[0], FLoat]],
+          interval => Optional[Variant[Integer[0], Float[0.0]]],
           limit => Optional[Integer[0]],
-          timeout => Optional[Variant[Integer[0], Float]]
+          timeout => Optional[Variant[Integer[0], Float[0.0]]],
+          keep_prompt => Optional[Boolean]
         }],
         2, 3], Variant[String, Undef]
       ],
-      type_in => Callable[[String[1]], Variant[String, Undef]],
+      type_in => Callable[[
+        String[1],
+        Struct[{
+          timeout => Optional[Variant[Integer[0], Float[0.0]]]
+        }],
+        1, 2], Variant[String, Undef]
+      ],
       set_raw => Callable[[], Undef],
       set_cooked => Callable[[], Undef],
       set_echo => Callable[[Boolean], Boolean],

@@ -18,10 +18,40 @@ allocated PTY. In a block form, this function yields a PTY::IO object as a
 block parameter. When the function has no block, it'll return a PTY::IO object.
 Use the PTY::IO object to interact with the process spawned.
 
-### Example 1. Talk to /bin/sh locally
+The command can be given in two forms:
+
+* An array of the program and its arguments, like `['/usr/bin/ssh', $host]`. No
+  shell is involved.
+* A string, like `'echo a; echo b'`. It's run by `/bin/sh` if it uses shell
+  syntax. Don't interpolate untrusted values into it, use the array form.
+
+Environment variables can be set with the `env` option. They're added to the
+inherited ones, and an undef value removes a variable. This also keeps a secret
+out of the command line, which other users can see:
 
 ```puppet
-  $pty = pty::spawn(['/bin/sh', '--norc'])
+  pty::spawn(['/usr/bin/ssh', $host], { 'env' => { 'TERM' => 'dumb', 'SSH_AUTH_SOCK' => undef } }) |$pty| {
+    # ...
+  }
+```
+
+A console which doesn't use UTF-8 needs the `encoding` option. The plan still
+works with UTF-8 strings, the module converts them both ways:
+
+```puppet
+  pty::spawn(['/usr/bin/ssh', $host], { 'encoding' => 'ISO-8859-1' }) |$pty| {
+    # ...
+  }
+```
+
+Sending a character the encoding can't represent fails with a
+`pty/encoding-error`. Invalid bytes received are replaced by U+FFFD.
+
+### Example 1. Talk to a local shell
+
+```puppet
+  # `--noediting` keeps terminal control sequences out of the output
+  $pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
   # Enable debug messages on stderr
   $pty.set_debug(true)
   # Switch PTY to raw mode
@@ -40,8 +70,11 @@ Use the PTY::IO object to interact with the process spawned.
   $hostname = $pty.pwp('hostname').strip()
   out::verbose($hostname)
 
-  # Type '# Hello world'
+  # Type '# Hello world'. `type_in()` needs echo, which raw mode switches off.
+  $pty.set_echo(true)
   out::verbose($pty.type_in('# Hello world'))
+  $pty.expect(/pty::io\$ /) # Consume the prompt printed after the typed line
+  $pty.set_echo(false)
 
   # Print current unix time and check if last digit is 0. Repeat 11 times if
   # not, waiting 1 sec before next iteration. Return unix time matching.
@@ -68,19 +101,18 @@ risk!
       $bmc.set_expected_prompt(/\Rracadm>>/)
       $bmc.pwp('racadm') # Not needed on newer iDRAC but does no real harm
 
-      # Use HTML5 VirtualConsole
-      $bmc.pwp('set iDRAC.VirtualConsole.PluginType HTML5')
-
-      ## BIOS setup
-      # Disable HyperThreading
-      $bmc.pwp('set BIOS.ProcSettings.LogicalProc Disabled')
-      # Use PerfOptimized system profile
-      $bmc.pwp('set BIOS.SysProfileSettings.SysProfile PerfOptimized')
+      [
+        'set iDRAC.VirtualConsole.PluginType HTML5', # HTML5 VirtualConsole
+        'set BIOS.ProcSettings.LogicalProc Disabled', # No HyperThreading
+        'set BIOS.SysProfileSettings.SysProfile PerfOptimized',
+      ].each |$cmd| {
+        $bmc.pwp($cmd, timeout => 60).lest || { fail_plan("Timed out: ${cmd}") }
+      }
 
       # Create job to setup BIOS on reboot
       $bios_setup_jid = $bmc.pwp('jobqueue create BIOS.Setup.1-1') ? {
-        /^Commit JID = JID_(\d+)$/ => "JID_${1}",
-        default => fail('Cannot create BIOS.Setup.1-1 job'),
+        /Commit JID = JID_(\d+)/ => "JID_${1}",
+        default => fail_plan('Cannot create BIOS.Setup.1-1 job'),
       }
 
       if $reboot {
@@ -89,12 +121,80 @@ risk!
         # Check the job status until regex matches or timeout happens.
         # Do 20 tries, sleeping 15 sec before next try.
         $bmc.pwp_until("jobqueue view -i ${bios_setup_jid}", /^Message=\[PR19:/, interval => 15, limit => 20).lest || {
-          fail("Job ${bios_setup_jid} doesn't succeed in time")
+          fail_plan("Job ${bios_setup_jid} doesn't succeed in time")
         }
       }
     }
   }
 ```
+
+### Parallel execution
+
+Inside `parallelize()` or `background()`, the other blocks keep running while one
+waits for output, for the `pwp_until()` interval or for a process to exit. A
+block which receives output without a pause holds the others up, until the call
+returns. Don't share a PTY::IO object between parallel blocks.
+
+To fail one block of `parallelize()` and let the others finish, use
+`fail_plan()`. `fail()` stops the whole plan, leaving the other blocks
+unfinished.
+
+### Prompts and patterns
+
+`set_expected_prompt()` and `expect()` treat a string as a regular expression,
+like Puppet's `=~` does. For example, `'$ '` doesn't match a `$ ` prompt, as `$`
+means the end of a line. Escape special characters, preferably in a Regexp
+literal:
+
+```puppet
+  $pty.set_expected_prompt(/\$ /)           # $
+  $pty.set_expected_prompt(/\(config\)# /)  # (config)#
+```
+
+A double-quoted string such as `"\$ "` loses the backslash before it gets to the
+regular expression.
+
+### Handling process exit
+
+`expect()`, `pwp()`, `pwp_until()` and `type_in()` fail with a
+`pty/child-exited` error if the process exits while they are waiting, for
+example when an SSH session drops. A plan can catch it:
+
+```puppet
+  $result = catch_errors(['pty/child-exited']) || {
+    $bmc.pwp('getversion')
+  }
+  if $result =~ Error {
+    out::message("Session lost: ${result.message}")
+  }
+```
+
+A timeout is not an error, these methods return Undef then.
+
+`check()` and `close()` return the exit code of the process, or 128 + signal
+number if it was killed by a signal. `close()` sends `TERM`, then `KILL` if the
+process is still running 5 seconds later. Closing the PTY also sends `HUP`, so a
+process closed while running usually reports 129 or 143.
+
+### Timeouts
+
+`timeout` limits the total time of `read()`, `expect()` and `pwp()`, however much
+output keeps coming.
+
+For `type_in()`, `timeout` is how long to wait for each typed character to be
+echoed back, 30 seconds by default. Raise it for a slow console which stops
+echoing while it empties its input buffer, like
+`$pty.type_in($line, timeout => 120)`.
+
+After a `pwp()` timeout the command may still be running. The next `pwp()` waits
+for its prompt and discards its output before sending anything. If the prompt
+doesn't come, it returns Undef without sending. Call `set_expected_prompt()` to
+stop waiting.
+
+The same applies to the retries of `pwp_until()`. An attempt which follows a
+timed out one sends the command again only after the old prompt has arrived. If
+that prompt never arrives, or doesn't match the expected one, the remaining
+attempts send nothing, whatever `limit` is.
 
 ## Reference
 

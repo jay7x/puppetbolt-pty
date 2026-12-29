@@ -23,18 +23,19 @@ Spawns the specified command on a newly allocated pty.
 **NOTE:** This function is designed to be used in a Bolt plan (not available
 in `apply()` block). See PTY::IO DataType documentation for more details.
 
-#### `pty::spawn(Array[String[1]] $cmd, Callable[PTY::IO] &$block)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]] $opts, Callable[PTY::IO] &$block)`
 
 Spawns the specified command on a newly allocated pty (block form).
 
-Returns: `Undef`
+Returns: `Any` Block result.
 
 ##### Examples
 
-###### Spawn /bin/sh and get the hostname
+###### Spawn a shell and get the hostname
 
 ```puppet
-pty::spawn(['/bin/sh', '--norc']) |$pty| {
+pty::spawn(['/bin/bash', '--norc', '--noediting']) |$pty| {
+  $pty.set_raw()
   $pty.puts('export PS1="pty::io$ "')
   $pty.read()
   $pty.set_expected_prompt(/\Rpty::io\$ /)
@@ -44,29 +45,46 @@ pty::spawn(['/bin/sh', '--norc']) |$pty| {
 
 ##### `cmd`
 
-Data type: `Array[String[1]]`
+Data type: `Variant[String[1], Array[String[1], 1]]`
 
-The command to spawn.
+Either an array of the program and its arguments, run without a shell, or
+a command line string, run by the shell if it uses shell syntax.
+
+##### `opts`
+
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]]`
+
+Options hash.
+
+Options:
+
+* **env** `Hash`: Environment variables to set for the command, on top of the
+inherited ones. Undef value removes a variable.
+* **encoding** `String`: Encoding used by the command or device, e.g.
+`ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
+The plan still sends and receives UTF-8 strings.
 
 ##### `&block`
 
 Data type: `Callable[PTY::IO]`
 
 The code block, that is using PTY::IO object yielded to talk to the
-command executed.
+command executed. The process executed is terminated on block exit (see
+`close()` of PTY::IO).
 
-#### `pty::spawn(Array[String[1]] $cmd)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]] $opts)`
 
 Spawns the specified command on a newly allocated pty (non-block form).
 
-Returns: `PTY::IO` The PTY::IO object
+Returns: `PTY::IO` The PTY::IO object.
 
 ##### Examples
 
-###### Spawn /bin/sh and get the hostname
+###### Spawn a shell and get the hostname
 
 ```puppet
-$pty = pty::spawn(['/bin/sh', '--norc'])
+$pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
+$pty.set_raw()
 $pty.puts('export PS1="pty::io$ "')
 $pty.read()
 $pty.set_expected_prompt(/\Rpty::io\$ /)
@@ -76,9 +94,24 @@ $pty.close()
 
 ##### `cmd`
 
-Data type: `Array[String[1]]`
+Data type: `Variant[String[1], Array[String[1], 1]]`
 
-The command to spawn.
+Either an array of the program and its arguments, run without a shell, or
+a command line string, run by the shell if it uses shell syntax.
+
+##### `opts`
+
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]]`
+
+Options hash.
+
+Options:
+
+* **env** `Hash`: Environment variables to set for the command, on top of the
+inherited ones. Undef value removes a variable.
+* **encoding** `String`: Encoding used by the command or device, e.g.
+`ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
+The plan still sends and receives UTF-8 strings.
 
 ## Data types
 
@@ -98,7 +131,8 @@ The following functions are available in the `PTY::IO` data type.
 
 #### `PTY::IO.check`
 
-Check if the process is alive.
+Check if the process is alive. Returns Undef if it is, or its exit code
+otherwise (128 + signal number if it was killed by a signal).
 
 Returns: `Variant[Integer, Undef]`
 
@@ -106,15 +140,19 @@ Returns: `Variant[Integer, Undef]`
 
 #### `PTY::IO.close`
 
-Close streams and kill the process spawned.
+Close streams and terminate the process spawned, with SIGKILL if SIGTERM is
+not enough. Returns the exit code as `check()` does.
 
-Returns: `Variant[Integer, Undef]`
+Returns: `Integer`
 
 ### <a name="write"></a>`write`
 
 #### `PTY::IO.write(param1)`
 
-Send a message as-is.
+Send a message as-is, converted to the device encoding (see `pty::spawn()`).
+Sending fails with a `pty/encoding-error` if that encoding can't represent
+the message. Received bytes which are invalid in it are replaced by U+FFFD,
+as is a multibyte character stalled for more than a second.
 
 Returns: `Integer`
 
@@ -142,13 +180,14 @@ Data type: `String`
 
 #### `PTY::IO.read(param1)`
 
-Read the input if any.
+Read the input if any. Returns an empty string if there is none, including
+after the process has exited.
 
-Returns: `Variant[String, Undef]`
+Returns: `String`
 
 ##### `param1`
 
-Data type: `Struct[{'maxlen' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float]]}]`
+Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 
 
 
@@ -157,6 +196,7 @@ Data type: `Struct[{'maxlen' => Optional[Integer[0]], 'timeout' => Optional[Vari
 #### `PTY::IO.set_expected_prompt(param1)`
 
 Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
+A String is treated as a regular expression, so escape special characters.
 
 Returns: `Regexp`
 
@@ -170,7 +210,8 @@ Data type: `Variant[Regexp, String]`
 
 #### `PTY::IO.expect(param1, param2)`
 
-Wait for a pattern to appear (or until timeout expires).
+Wait for a pattern to appear (or until timeout expires). Fails if the
+process exits first. A String pattern is treated as a regular expression.
 
 Returns: `Variant[String, Undef]`
 
@@ -182,7 +223,7 @@ Data type: `Variant[Regexp, String[1]]`
 
 ##### `param2`
 
-Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]]}]`
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 
 
 
@@ -190,7 +231,8 @@ Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]]}]`
 
 #### `PTY::IO.pwp(param1, param2)`
 
-Send a message, wait for the prompt and return the text received.
+Send a message, wait for the prompt and return the text received. Fails if
+the process exits first.
 
 Returns: `Variant[String, Undef]`
 
@@ -202,7 +244,7 @@ Data type: `String[1]`
 
 ##### `param2`
 
-Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]], 'keep_prompt' => Optional[Boolean]}]`
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]], 'keep_prompt' => Optional[Boolean]}]`
 
 
 
@@ -211,7 +253,7 @@ Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]], 'keep_prompt
 #### `PTY::IO.pwp_until(param1, param2, param3)`
 
 Send the message, wait for the prompt, check for the pattern, repeat if not
-found.
+found. Fails if the process exits while waiting for the prompt.
 
 Returns: `Variant[String, Undef]`
 
@@ -223,28 +265,36 @@ Data type: `String[1]`
 
 ##### `param2`
 
-Data type: `Regexp`
+Data type: `Variant[Regexp, String[1]]`
 
 
 
 ##### `param3`
 
-Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float]]}]`
+Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float[0.0]]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float[0.0]]], 'keep_prompt' => Optional[Boolean]}]`
 
 
 
 ### <a name="type_in"></a>`type_in`
 
-#### `PTY::IO.type_in(param1)`
+#### `PTY::IO.type_in(param1, param2)`
 
 Send a message by typing a char and waiting for it to be echoed back by
-console before typing a next one.
+console before typing a next one. Fails if the process exits while typing.
+The `timeout` option is how long to wait for each echo (30 seconds by
+default), Undef is returned if it expires.
 
 Returns: `Variant[String, Undef]`
 
 ##### `param1`
 
 Data type: `String[1]`
+
+
+
+##### `param2`
+
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 
 
 
@@ -289,6 +339,3 @@ Returns: `Boolean`
 ##### `param1`
 
 Data type: `Boolean`
-
-
-
