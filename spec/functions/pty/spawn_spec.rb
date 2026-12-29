@@ -24,9 +24,17 @@ describe 'pty::spawn' do
   context 'in non-block form' do
     it 'runs successfully' do
       allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
-      allow(PTY).to receive(:spawn).with(*command).and_return([input, output, pid])
+      allow(PTY).to receive(:spawn).and_return([input, output, pid])
       is_expected.to run.with_params(command).and_return(pty_io)
-      expect(PTY).to have_received(:spawn).with(*command)
+      expect(PTY).to have_received(:spawn).with(['/nonexistent', '/nonexistent'], '1', '2', '3')
+    end
+
+    it 'does not run a single-element command through the shell' do
+      is_expected.to run.with_params(['echo a; echo b']).and_raise_error(Errno::ENOENT)
+    end
+
+    it 'rejects an empty command' do
+      is_expected.to run.with_params([]).and_raise_error(ArgumentError)
     end
   end
 end

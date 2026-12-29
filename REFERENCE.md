@@ -23,7 +23,7 @@ Spawns the specified command on a newly allocated pty.
 **NOTE:** This function is designed to be used in a Bolt plan (not available
 in `apply()` block). See PTY::IO DataType documentation for more details.
 
-#### `pty::spawn(Array[String[1]] $cmd, Callable[PTY::IO] &$block)`
+#### `pty::spawn(Array[String[1], 1] $cmd, Callable[PTY::IO] &$block)`
 
 Spawns the specified command on a newly allocated pty (block form).
 
@@ -44,9 +44,9 @@ pty::spawn(['/bin/sh', '--norc']) |$pty| {
 
 ##### `cmd`
 
-Data type: `Array[String[1]]`
+Data type: `Array[String[1], 1]`
 
-The command to spawn.
+The command and its arguments. No shell is involved.
 
 ##### `&block`
 
@@ -56,7 +56,7 @@ The code block, that is using PTY::IO object yielded to talk to the
 command executed. The process executed is terminated on block exit (see
 `close()` of PTY::IO).
 
-#### `pty::spawn(Array[String[1]] $cmd)`
+#### `pty::spawn(Array[String[1], 1] $cmd)`
 
 Spawns the specified command on a newly allocated pty (non-block form).
 
@@ -77,9 +77,9 @@ $pty.close()
 
 ##### `cmd`
 
-Data type: `Array[String[1]]`
+Data type: `Array[String[1], 1]`
 
-The command to spawn.
+The command and its arguments. No shell is involved.
 
 ## Data types
 

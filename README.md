@@ -18,6 +18,10 @@ allocated PTY. In a block form, this function yields a PTY::IO object as a
 block parameter. When the function has no block, it'll return a PTY::IO object.
 Use the PTY::IO object to interact with the process spawned.
 
+The command is an array of the program and its arguments, and it isn't run by a
+shell. To use shell syntax, run the shell explicitly, like
+`['/bin/sh', '-c', 'echo a; echo b']`.
+
 ### Example 1. Talk to /bin/sh locally
 
 ```puppet

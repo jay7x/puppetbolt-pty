@@ -15,7 +15,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # Spawns the specified command on a newly allocated pty (block form).
   #
   # @param cmd
-  #   The command to spawn.
+  #   The command and its arguments. No shell is involved.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
   #   command executed. The process executed is terminated on block exit (see
@@ -31,7 +31,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   }
   #
   dispatch :spawn_with_block do
-    param 'Array[String[1]]', :cmd
+    param 'Array[String[1], 1]', :cmd
     block_param 'Callable[PTY::IO]', :block
     return_type 'Any'
   end
@@ -39,7 +39,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # Spawns the specified command on a newly allocated pty (non-block form).
   #
   # @param cmd
-  #   The command to spawn.
+  #   The command and its arguments. No shell is involved.
   # @return The PTY::IO object.
   #
   # @example Spawn /bin/sh and get the hostname
@@ -51,7 +51,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   $pty.close()
   #
   dispatch :spawn do
-    param 'Array[String[1]]', :cmd
+    param 'Array[String[1], 1]', :cmd
     return_type 'PTY::IO'
   end
 
@@ -67,7 +67,9 @@ Puppet::Functions.create_function(:'pty::spawn') do
   def spawn(cmd)
     fail_if_not_in_plan
 
-    (input, output, pid) = PTY.spawn(*cmd)
+    # A single string would be run by the shell, the [path, argv0] form is not
+    program, *args = cmd
+    (input, output, pid) = PTY.spawn([program, program], *args)
     pty_io = PuppetX::PTY::IO.new
     pty_io.private_init(input, output, pid)
   end
