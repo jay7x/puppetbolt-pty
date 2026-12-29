@@ -33,6 +33,8 @@
 # @method type_in(msg, opts)
 #   Send a message by typing a char and waiting for it to be echoed back by
 #   console before typing a next one. Fails if the process exits while typing.
+#   The `timeout` option is how long to wait for each echo (30 seconds by
+#   default), Undef is returned if it expires.
 # @method set_raw
 #   Switch the pty to raw mode.
 # @method set_cooked
@@ -83,7 +85,13 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
         }],
         2, 3], Variant[String, Undef]
       ],
-      type_in => Callable[[String[1]], Variant[String, Undef]],
+      type_in => Callable[[
+        String[1],
+        Struct[{
+          timeout => Optional[Variant[Integer[0], Float]]
+        }],
+        1, 2], Variant[String, Undef]
+      ],
       set_raw => Callable[[], Undef],
       set_cooked => Callable[[], Undef],
       set_echo => Callable[[Boolean], Boolean],

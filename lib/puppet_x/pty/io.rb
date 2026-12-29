@@ -172,19 +172,24 @@ module PuppetX
       # Send a message by typing a char and waiting for it to be echoed back by
       # console before typing a next one
       # @param msg Message to type-in on the pty
-      # @param opts Options hash (see read() for options supported)
+      # @param opts Options hash
+      # @option opts timeout How long to wait for each typed char to be echoed
+      #   back, 30 seconds by default. It doesn't limit the total typing time.
       # @return Original message on success
-      # @return Undef if no typed char was echoed back
+      # @return Undef if a typed char wasn't echoed back in time
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while typing
       def type_in(msg, opts = {})
-        read(opts) # Flush input
+        timeout = opts.fetch('timeout', 30)
+        read # Flush input
         fail_on_child_exit('typed input to be echoed') do
           msg.chars.each do |c|
             @output.putc c
+            deadline = deadline_in(timeout)
             loop do
-              char = next_char(deadline_in(30))
-              return nil unless char # Return Undef if timeout expired and no input here
+              char = next_char(deadline)
               break if char == c
+              # Check the clock too, as other output may never stop
+              return nil unless char && now < deadline
             end
           end
           # The kernel echoes input even after the child exit, make sure it's alive

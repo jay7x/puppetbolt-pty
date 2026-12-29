@@ -243,16 +243,24 @@ Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float]], 'limit' 
 
 ### <a name="type_in"></a>`type_in`
 
-#### `PTY::IO.type_in(param1)`
+#### `PTY::IO.type_in(param1, param2)`
 
 Send a message by typing a char and waiting for it to be echoed back by
 console before typing a next one. Fails if the process exits while typing.
+The `timeout` option is how long to wait for each echo (30 seconds by
+default), Undef is returned if it expires.
 
 Returns: `Variant[String, Undef]`
 
 ##### `param1`
 
 Data type: `String[1]`
+
+
+
+##### `param2`
+
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float]]}]`
 
 
 

@@ -198,6 +198,36 @@ describe 'PuppetX::PTY::IO' do
     end
   end
 
+  context 'when type_in() waits for the echo' do
+    let(:pty_io) do
+      spawn_sh(script).tap { |io| io.expect('ready', 'timeout' => 2) }
+    end
+
+    before { allow(pty_io).to receive(:read) } # No need to flush the input here
+
+    after { pty_io.close }
+
+    context 'with a slow console' do
+      let(:script) { 'stty -echo -icanon; echo ready; sleep 1; exec cat' }
+
+      it 'waits for the echo up to the timeout' do
+        expect(pty_io.type_in('hello', 'timeout' => 5)).to eq('hello')
+      end
+
+      it 'returns nil when the timeout expires' do
+        expect(pty_io.type_in('hello', 'timeout' => 0.2)).to be_nil
+      end
+    end
+
+    context 'with endless output and no echo' do
+      let(:script) { 'stty -echo; echo ready; exec yes' }
+
+      it 'returns nil when the timeout expires' do
+        expect(pty_io.type_in('zzz', 'timeout' => 0.5)).to be_nil
+      end
+    end
+  end
+
   context 'when the child is alive but silent' do
     let(:pty_io) { spawn_sh('sleep 5') }
 

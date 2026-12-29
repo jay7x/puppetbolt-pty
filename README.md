@@ -130,6 +130,11 @@ process closed while running usually reports 129 or 143.
 `timeout` limits the total time of `read()`, `expect()` and `pwp()`, however much
 output keeps coming.
 
+For `type_in()`, `timeout` is how long to wait for each typed character to be
+echoed back, 30 seconds by default. Raise it for a slow console which stops
+echoing while it empties its input buffer, like
+`$pty.type_in($line, timeout => 120)`.
+
 After a `pwp()` timeout the command may still be running. The next `pwp()` waits
 for its prompt and discards its output before sending anything. If the prompt
 doesn't come, it returns Undef without sending. Call `set_expected_prompt()` to
