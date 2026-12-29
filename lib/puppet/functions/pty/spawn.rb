@@ -17,6 +17,10 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @param cmd
   #   Either an array of the program and its arguments, run without a shell, or
   #   a command line string, run by the shell if it uses shell syntax.
+  # @param opts
+  #   Options hash.
+  # @option opts [Hash] env Environment variables to set for the command, on top of the
+  #   inherited ones. Undef value removes a variable.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
   #   command executed. The process executed is terminated on block exit (see
@@ -34,6 +38,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #
   dispatch :spawn_with_block do
     param 'Variant[String[1], Array[String[1], 1]]', :cmd
+    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]]}]', :opts
     block_param 'Callable[PTY::IO]', :block
     return_type 'Any'
   end
@@ -43,6 +48,10 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @param cmd
   #   Either an array of the program and its arguments, run without a shell, or
   #   a command line string, run by the shell if it uses shell syntax.
+  # @param opts
+  #   Options hash.
+  # @option opts [Hash] env Environment variables to set for the command, on top of the
+  #   inherited ones. Undef value removes a variable.
   # @return The PTY::IO object.
   #
   # @example Spawn a shell and get the hostname
@@ -56,24 +65,25 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #
   dispatch :spawn do
     param 'Variant[String[1], Array[String[1], 1]]', :cmd
+    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]]}]', :opts
     return_type 'PTY::IO'
   end
 
-  def spawn_with_block(cmd)
+  def spawn_with_block(cmd, opts = {})
     fail_if_not_in_plan
 
-    pty_io = spawn(cmd)
+    pty_io = spawn(cmd, opts)
     yield pty_io
   ensure
     pty_io&.close
   end
 
-  def spawn(cmd)
+  def spawn(cmd, opts = {})
     fail_if_not_in_plan
 
     # A lone string is run by the shell, the [path, argv0] form never is
     argv = cmd.is_a?(String) ? [cmd] : [[cmd.first, cmd.first], *cmd.drop(1)]
-    (input, output, pid) = PTY.spawn(*argv)
+    (input, output, pid) = PTY.spawn(opts['env'] || {}, *argv)
     pty_io = PuppetX::PTY::IO.new
     pty_io.private_init(input, output, pid)
   end

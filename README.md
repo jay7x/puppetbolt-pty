@@ -25,6 +25,16 @@ The command can be given in two forms:
 * A string, like `'echo a; echo b'`. It's run by `/bin/sh` if it uses shell
   syntax. Don't interpolate untrusted values into it, use the array form.
 
+Environment variables can be set with the `env` option. They're added to the
+inherited ones, and an undef value removes a variable. This also keeps a secret
+out of the command line, which other users can see:
+
+```puppet
+  pty::spawn(['/usr/bin/ssh', $host], { 'env' => { 'TERM' => 'dumb', 'SSH_AUTH_SOCK' => undef } }) |$pty| {
+    # ...
+  }
+```
+
 ### Example 1. Talk to a local shell
 
 ```puppet

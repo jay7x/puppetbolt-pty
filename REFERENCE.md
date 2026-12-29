@@ -23,7 +23,7 @@ Spawns the specified command on a newly allocated pty.
 **NOTE:** This function is designed to be used in a Bolt plan (not available
 in `apply()` block). See PTY::IO DataType documentation for more details.
 
-#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Callable[PTY::IO] &$block)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]] $opts, Callable[PTY::IO] &$block)`
 
 Spawns the specified command on a newly allocated pty (block form).
 
@@ -50,6 +50,17 @@ Data type: `Variant[String[1], Array[String[1], 1]]`
 Either an array of the program and its arguments, run without a shell, or
 a command line string, run by the shell if it uses shell syntax.
 
+##### `opts`
+
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]]`
+
+Options hash.
+
+Options:
+
+* **env** `Hash`: Environment variables to set for the command, on top of the
+inherited ones. Undef value removes a variable.
+
 ##### `&block`
 
 Data type: `Callable[PTY::IO]`
@@ -58,7 +69,7 @@ The code block, that is using PTY::IO object yielded to talk to the
 command executed. The process executed is terminated on block exit (see
 `close()` of PTY::IO).
 
-#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]] $opts)`
 
 Spawns the specified command on a newly allocated pty (non-block form).
 
@@ -84,6 +95,17 @@ Data type: `Variant[String[1], Array[String[1], 1]]`
 
 Either an array of the program and its arguments, run without a shell, or
 a command line string, run by the shell if it uses shell syntax.
+
+##### `opts`
+
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]]`
+
+Options hash.
+
+Options:
+
+* **env** `Hash`: Environment variables to set for the command, on top of the
+inherited ones. Undef value removes a variable.
 
 ## Data types
 

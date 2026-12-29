@@ -26,7 +26,7 @@ describe 'pty::spawn' do
       allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
       allow(PTY).to receive(:spawn).and_return([input, output, pid])
       is_expected.to run.with_params(command).and_return(pty_io)
-      expect(PTY).to have_received(:spawn).with(['/nonexistent', '/nonexistent'], '1', '2', '3')
+      expect(PTY).to have_received(:spawn).with({}, ['/nonexistent', '/nonexistent'], '1', '2', '3')
     end
 
     it 'does not run a single-element command through the shell' do
@@ -37,7 +37,19 @@ describe 'pty::spawn' do
       allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
       allow(PTY).to receive(:spawn).and_return([input, output, pid])
       is_expected.to run.with_params('echo a; echo b').and_return(pty_io)
-      expect(PTY).to have_received(:spawn).with('echo a; echo b')
+      expect(PTY).to have_received(:spawn).with({}, 'echo a; echo b')
+    end
+
+    it 'passes the environment variables' do
+      env = { 'FOO' => 'bar', 'HOME' => nil }
+      allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
+      allow(PTY).to receive(:spawn).and_return([input, output, pid])
+      is_expected.to run.with_params('env', { 'env' => env }).and_return(pty_io)
+      expect(PTY).to have_received(:spawn).with(env, 'env')
+    end
+
+    it 'rejects an unknown option' do
+      is_expected.to run.with_params('env', { 'environment' => {} }).and_raise_error(ArgumentError)
     end
 
     it 'rejects an empty command' do
