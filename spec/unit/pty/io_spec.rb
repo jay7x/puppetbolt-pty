@@ -198,6 +198,26 @@ describe 'PuppetX::PTY::IO' do
     end
   end
 
+  context 'when pwp_until() repeats the command' do
+    let(:pty_io) { PuppetX::PTY::IO.new }
+    let(:opts) { { 'limit' => 3, 'interval' => 7, 'keep_prompt' => true } }
+
+    before do
+      allow(pty_io).to receive(:pwp).and_return('no')
+      allow(pty_io).to receive(:sleep)
+    end
+
+    it 'sleeps between the attempts only' do
+      expect(pty_io.pwp_until('cmd', %r{yes}, opts)).to be_nil
+      expect(pty_io).to have_received(:pwp).exactly(3).times
+      expect(pty_io).to have_received(:sleep).with(7).twice
+    end
+
+    it 'leaves the options hash intact' do
+      expect { pty_io.pwp_until('cmd', %r{yes}, opts) }.not_to(change { opts })
+    end
+  end
+
   context 'when type_in() waits for the echo' do
     let(:pty_io) do
       spawn_sh(script).tap { |io| io.expect('ready', 'timeout' => 2) }

@@ -130,7 +130,7 @@ module PuppetX
       def pwp(msg, opts = {})
         raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt
 
-        keep_prompt = opts.delete('keep_prompt') || false
+        keep_prompt = opts['keep_prompt'] || false
         deadline = deadline_in(opts.fetch('timeout', 10))
         return nil unless skip_stale_prompts(deadline)
 
@@ -152,19 +152,19 @@ module PuppetX
       # @option opts limit How many iterations to do
       # @option opts interval Time to sleep between iterations
       # @option opts timeout How long to look for the prompt on every iteration (see `expect()` method)
+      # @option opts keep_prompt Do not delete prompt from the end of the text received
       # @return The text received on success
       # @return Undef if no prompt nor pattern was found
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while waiting for the prompt
       def pwp_until(msg, pattern, opts = {})
-        limit = opts.delete('limit') || 1
-        interval = opts.delete('interval') || 10
-        while limit.positive?
-          debug_msg '..', "pwp_until() ##{limit} attempt(s) left"
+        limit = opts['limit'] || 1
+        interval = opts['interval'] || 10
+        limit.downto(1) do |left|
+          debug_msg '..', "pwp_until() ##{left} attempt(s) left"
           out = pwp(msg, opts)
           return out if out&.match? pattern
 
-          sleep interval
-          limit -= 1
+          sleep interval if left > 1
         end
         nil
       end

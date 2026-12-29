@@ -27,7 +27,7 @@
 # @method pwp(msg, opts)
 #   Send a message, wait for the prompt and return the text received. Fails if
 #   the process exits first.
-# @method pwp_until(msg, prompt, opts)
+# @method pwp_until(msg, pattern, opts)
 #   Send the message, wait for the prompt, check for the pattern, repeat if not
 #   found. Fails if the process exits while waiting for the prompt.
 # @method type_in(msg, opts)
@@ -79,9 +79,10 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
         String[1],
         Regexp,
         Struct[{
-          interval => Optional[Variant[Integer[0], FLoat]],
+          interval => Optional[Variant[Integer[0], Float]],
           limit => Optional[Integer[0]],
-          timeout => Optional[Variant[Integer[0], Float]]
+          timeout => Optional[Variant[Integer[0], Float]],
+          keep_prompt => Optional[Boolean]
         }],
         2, 3], Variant[String, Undef]
       ],

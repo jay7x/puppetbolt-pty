@@ -237,7 +237,7 @@ Data type: `Regexp`
 
 ##### `param3`
 
-Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float]]}]`
+Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float]], 'keep_prompt' => Optional[Boolean]}]`
 
 
 
