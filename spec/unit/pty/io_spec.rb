@@ -66,6 +66,96 @@ describe 'PuppetX::PTY::IO' do
     end
   end
 
+  context 'when reading the output' do
+    let(:pty_io) { spawn_sh(script) }
+
+    after { pty_io.close }
+
+    def elapsed
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      yield
+      Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
+    end
+
+    context 'with a silent child after some output' do
+      let(:script) { 'printf "one two"; sleep 5' }
+
+      it 'keeps the output for read() after an expect() timeout' do
+        expect(pty_io.expect('nomatch', 'timeout' => 0.5)).to be_nil
+        expect(pty_io.read('timeout' => 0.1)).to eq('one two')
+      end
+
+      it 'keeps the output following the match' do
+        expect(pty_io.expect('one', 'timeout' => 1)).to eq('one')
+        expect(pty_io.read('timeout' => 0.5)).to eq(' two')
+      end
+
+      it 'rejects a zero maxlen' do
+        expect { pty_io.read('maxlen' => 0) }.to raise_error(ArgumentError)
+      end
+    end
+
+    context 'with slow endless output' do
+      let(:script) { 'while :; do printf .; sleep 0.2; done' }
+
+      it 'limits the total time of expect()' do
+        expect(elapsed { pty_io.expect('nomatch', 'timeout' => 1) }).to be < 2
+      end
+    end
+
+    context 'with fast endless output' do
+      let(:script) { 'exec yes' }
+
+      it 'limits the total time of read()' do
+        expect(elapsed { pty_io.read('timeout' => 0.5) }).to be < 2
+      end
+    end
+
+    context 'with a split UTF-8 character' do
+      let(:script) { 'printf "\\303"; sleep 0.3; printf "\\251"; sleep 5' }
+
+      it 'joins it' do
+        expect(pty_io.read('timeout' => 1, 'maxlen' => 1)).to eq('é')
+      end
+    end
+
+    context 'with an invalid byte' do
+      let(:script) { 'printf "a\\377b"; sleep 5' }
+
+      it 'replaces it' do
+        expect(pty_io.expect('b', 'timeout' => 1)).to eq("a\uFFFDb")
+      end
+    end
+  end
+
+  context 'when pwp() has timed out' do
+    let(:pty_io) do
+      spawn_sh('stty -echo; printf "P> "; while read -r c; do eval "$c"; printf "P> "; done').tap do |io|
+        io.expect('P> ', 'timeout' => 2)
+        io.set_expected_prompt('P> ')
+        io.pwp('sleep 1; echo first', 'timeout' => 0.2)
+      end
+    end
+
+    after { pty_io.close }
+
+    it 'discards the late output' do
+      expect(pty_io.pwp('echo second', 'timeout' => 3).strip).to eq('second')
+      expect(pty_io.pwp('echo third', 'timeout' => 3).strip).to eq('third')
+    end
+
+    it 'sends nothing until the late prompt comes' do
+      allow(pty_io).to receive(:puts).and_call_original
+      expect(pty_io.pwp('echo second', 'timeout' => 0.1)).to be_nil
+      expect(pty_io).not_to have_received(:puts)
+    end
+
+    it 'accepts the late prompt being read by the caller' do
+      expect(pty_io.read('timeout' => 1.5)).to include('first')
+      expect(pty_io.pwp('echo second', 'timeout' => 3).strip).to eq('second')
+    end
+  end
+
   context 'when the child is alive but silent' do
     let(:pty_io) { spawn_sh('sleep 5') }
 

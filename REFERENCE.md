@@ -151,7 +151,7 @@ Returns: `Variant[String, Undef]`
 
 ##### `param1`
 
-Data type: `Struct[{'maxlen' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float]]}]`
+Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Variant[Integer[0], Float]]}]`
 
 
 

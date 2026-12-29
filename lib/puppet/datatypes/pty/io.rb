@@ -51,7 +51,7 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
       puts => Callable[[String], Undef],
       read => Callable[[
         Struct[{
-          maxlen => Optional[Integer[0]],
+          maxlen => Optional[Integer[1]],
           timeout => Optional[Variant[Integer[0], Float]]
         }],
         0, 1], Variant[String, Undef]

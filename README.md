@@ -113,6 +113,16 @@ example when an SSH session drops. A plan can catch it:
 
 A timeout is not an error, these methods return Undef then.
 
+### Timeouts
+
+`timeout` limits the total time of `read()`, `expect()` and `pwp()`, however much
+output keeps coming.
+
+After a `pwp()` timeout the command may still be running. The next `pwp()` waits
+for its prompt and discards its output before sending anything. If the prompt
+doesn't come, it returns Undef without sending. Call `set_expected_prompt()` to
+stop waiting.
+
 ## Reference
 
 For detailed information on functions and types, see [REFERENCE.md](https://github.com/jay7x/puppetbolt-pty/blob/main/REFERENCE.md).

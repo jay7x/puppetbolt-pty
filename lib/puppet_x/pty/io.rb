@@ -2,7 +2,6 @@
 
 require 'io/console'
 require 'io/wait'
-require 'expect'
 require 'pty'
 
 # Defined PuppetX namespace
@@ -20,6 +19,9 @@ module PuppetX
         @status = nil
         @prompt = nil
         @debug = false
+        @buffer = new_text # Received, but not yet returned to the caller
+        @partial = ''.b # Bytes of a not yet complete UTF-8 character
+        @stale_prompts = 0 # Prompts still to come from timed out pwp() calls
       end
 
       # Set the input, output and pid parameters. Used by `pty::spawn` function.
@@ -42,6 +44,7 @@ module PuppetX
       # @param prompt The prompt to expect (as a String or Regexp)
       # @return The prompt as a Regexp object
       def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
+        @stale_prompts = 0
         @prompt = Regexp.new(prompt)
       end
 
@@ -68,21 +71,23 @@ module PuppetX
 
       # Read the input if any
       # @param opts Option hash
-      # @option opts timeout How long to wait for more input coming
+      # @option opts timeout How long to collect the input, in total
       # @option opts maxlen How many bytes to read at once
       # @return The text read. It's an empty string if there is no input, including
       #   after the process has exited.
       def read(opts = {})
-        timeout = opts.fetch('timeout', 2)
+        deadline = deadline_in(opts.fetch('timeout', 2))
         maxlen = opts.fetch('maxlen', 4096)
-        buf = ''
+        raise ArgumentError, 'maxlen must be positive' unless maxlen.positive?
+
         begin
-          buf += @input.read_nonblock(maxlen) while @input.wait_readable(timeout)
+          loop { break unless fill(deadline, maxlen) && now < deadline }
         rescue Errno::EIO, EOFError
           # The process has exited. Keep what was read so far.
         end
-        debug_msg '<|', buf
-        buf
+        text = consume(@buffer.length)
+        debug_msg '<|', text
+        text
       end
 
       # Send a message as-is
@@ -103,18 +108,12 @@ module PuppetX
       # Wait for a pattern to appear (or until timeout expires)
       # @param pattern Pattern to look for
       # @param opts Options hash
-      # @option opts timeout How long to look for the prompt
+      # @option opts timeout How long to look for the pattern, in total
       # @return The text received on success
       # @return Undef if no prompt was found
       # @raise Bolt::Error (`pty/child-exited`) if the process exits before the pattern appears
       def expect(pattern, opts = {})
-        timeout = opts.fetch('timeout', 10)
-        regexp = Regexp.new(pattern)
-        result = fail_on_child_exit(regexp.inspect) { @input.expect(regexp, timeout) }
-        return nil unless result
-
-        debug_msg '<|', result[0]
-        result[0]
+        expect_before(Regexp.new(pattern), deadline_in(opts.fetch('timeout', 10)))
       end
 
       # Send a message, wait for the prompt and return the text received
@@ -123,15 +122,24 @@ module PuppetX
       # @option opts timeout How long to look for the prompt (see `expect()` method)
       # @option opts keep_prompt Do not delete prompt from the end of the text received
       # @return The text received on success
-      # @return Undef if no prompt was found
+      # @return Undef if no prompt was found. The next call then waits for that
+      #   late prompt and discards the output before it, and returns Undef
+      #   without sending anything if it doesn't come.
+      #   `set_expected_prompt()` cancels the wait.
       # @raise Bolt::Error (`pty/child-exited`) if the process exits before the prompt appears
       def pwp(msg, opts = {})
         raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt
 
         keep_prompt = opts.delete('keep_prompt') || false
+        deadline = deadline_in(opts.fetch('timeout', 10))
+        return nil unless skip_stale_prompts(deadline)
+
         fail_on_child_exit(@prompt.inspect) { puts(msg) }
-        result = expect(@prompt, opts)
-        return nil unless result
+        result = expect_before(@prompt, deadline)
+        unless result
+          @stale_prompts += 1
+          return nil
+        end
         return result if keep_prompt
 
         result.sub(%r{#{@prompt}\z}, '') # Strip @prompt from the end of the output
@@ -174,8 +182,9 @@ module PuppetX
           msg.chars.each do |c|
             @output.putc c
             loop do
-              return nil unless @input.wait_readable(30) # Return Undef if timeout expired and no input here
-              break if @input.readchar == c
+              char = next_char(deadline_in(30))
+              return nil unless char # Return Undef if timeout expired and no input here
+              break if char == c
             end
           end
           debug_msg '|>', msg
@@ -205,6 +214,82 @@ module PuppetX
       end
 
       private
+
+      def now
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+
+      def deadline_in(seconds)
+        now + seconds
+      end
+
+      def new_text
+        String.new(encoding: Encoding::UTF_8)
+      end
+
+      # Wait for input until the deadline and add it to the buffer
+      # @return false if nothing came
+      def fill(deadline, maxlen = 4096)
+        return false unless @input.wait_readable([deadline - now, 0].max)
+
+        @partial << @input.read_nonblock(maxlen)
+        decode(@partial.bytesize - incomplete_bytes(@partial))
+        true
+      rescue Errno::EIO, EOFError
+        decode(@partial.bytesize)
+        raise
+      end
+
+      # Move bytes to the text buffer, replacing the invalid ones
+      def decode(size)
+        @buffer << @partial.byteslice(0, size).force_encoding(Encoding::UTF_8).scrub
+        @partial = @partial.byteslice(size, @partial.bytesize - size)
+      end
+
+      # Count the bytes of an unfinished UTF-8 character at the end
+      def incomplete_bytes(bytes)
+        tail = bytes.bytes.last(3)
+        lead = tail.rindex { |b| b.between?(0xC2, 0xF4) }
+        return 0 unless lead && tail.drop(lead + 1).all? { |b| b.between?(0x80, 0xBF) }
+
+        length = tail.size - lead
+        needed = [0xC0, 0xE0, 0xF0].count { |min| tail[lead] >= min } + 1
+        (length < needed) ? length : 0
+      end
+
+      # Take the text off the buffer, noting any late prompts in it
+      def consume(length)
+        text = @buffer.slice!(0, length)
+        @stale_prompts = [@stale_prompts - text.scan(@prompt).size, 0].max if @stale_prompts.positive?
+        text
+      end
+
+      def expect_before(regexp, deadline)
+        fail_on_child_exit(regexp.inspect) do
+          loop do
+            match = regexp.match(@buffer)
+            if match
+              text = consume(match.end(0))
+              debug_msg '<|', text
+              return text
+            end
+            # Check the clock too, as the input may never stop
+            return nil unless fill(deadline) && (now < deadline || regexp.match?(@buffer))
+          end
+        end
+      end
+
+      def skip_stale_prompts(deadline)
+        nil while @stale_prompts.positive? && expect_before(@prompt, deadline)
+        @stale_prompts.zero?
+      end
+
+      def next_char(deadline)
+        loop do
+          return consume(1) unless @buffer.empty?
+          return nil unless fill(deadline)
+        end
+      end
 
       # Turn the OS error caused by the process exit into a readable one
       # @param waiting_for What was awaited, for the error message
