@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'bolt/error'
 require 'pty'
 require 'puppet_x/pty/io'
 
@@ -14,7 +15,12 @@ describe 'PuppetX::PTY::IO' do
     sleep 0.05 until pty_io.check
   end
 
-  let(:exited) { 'PTY child process exited while waiting for' }
+  let(:child_exited) do
+    an_instance_of(Bolt::Error).and have_attributes(
+      kind: 'pty/child-exited',
+      message: a_string_starting_with('PTY child process exited while waiting for'),
+    )
+  end
 
   context 'when the child has exited' do
     let(:pty_io) { spawn_sh('printf bye; exit 3') }
@@ -31,23 +37,23 @@ describe 'PuppetX::PTY::IO' do
     end
 
     it 'raises from expect() if nothing matches' do
-      expect { pty_io.expect('nomatch', 'timeout' => 1) }.to raise_error(RuntimeError, %r{#{exited}})
+      expect { pty_io.expect('nomatch', 'timeout' => 1) }.to raise_error(child_exited)
     end
 
     it 'raises from pwp()' do
       pty_io.set_expected_prompt('nomatch')
-      expect { pty_io.pwp('hello', 'timeout' => 1) }.to raise_error(RuntimeError, %r{#{exited}})
+      expect { pty_io.pwp('hello', 'timeout' => 1) }.to raise_error(child_exited)
     end
 
     it 'raises from pwp_until() without retrying' do
       pty_io.set_expected_prompt('nomatch')
       allow(pty_io).to receive(:sleep)
-      expect { pty_io.pwp_until('hello', %r{x}, 'limit' => 3, 'timeout' => 1) }.to raise_error(RuntimeError, %r{#{exited}})
+      expect { pty_io.pwp_until('hello', %r{x}, 'limit' => 3, 'timeout' => 1) }.to raise_error(child_exited)
       expect(pty_io).not_to have_received(:sleep)
     end
 
     it 'raises from type_in()' do
-      expect { pty_io.type_in('hello', 'timeout' => 1) }.to raise_error(RuntimeError, %r{#{exited}})
+      expect { pty_io.type_in('hello', 'timeout' => 1) }.to raise_error(child_exited)
     end
 
     it 'keeps returning the status from check() and close()' do

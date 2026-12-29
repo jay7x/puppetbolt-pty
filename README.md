@@ -96,6 +96,23 @@ risk!
   }
 ```
 
+### Handling process exit
+
+`expect()`, `pwp()`, `pwp_until()` and `type_in()` fail with a
+`pty/child-exited` error if the process exits while they are waiting, for
+example when an SSH session drops. A plan can catch it:
+
+```puppet
+  $result = catch_errors(['pty/child-exited']) || {
+    $bmc.pwp('getversion')
+  }
+  if $result =~ Error {
+    out::message("Session lost: ${result.message}")
+  }
+```
+
+A timeout is not an error, these methods return Undef then.
+
 ## Reference
 
 For detailed information on functions and types, see [REFERENCE.md](https://github.com/jay7x/puppetbolt-pty/blob/main/REFERENCE.md).
