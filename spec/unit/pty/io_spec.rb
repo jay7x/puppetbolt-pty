@@ -368,4 +368,107 @@ describe 'PuppetX::PTY::IO' do
       expect(pty_io.pwp('cmd', 'timeout' => 2)).to eq("hi\r\n")
     end
   end
+
+  context 'with a byte which could start a UTF-8 character' do
+    let(:pty_io) { spawn_sh('printf "caf\\351"; sleep 5') }
+
+    after { pty_io.close }
+
+    it 'returns it replaced once the output stalls' do
+      expect(pty_io.expect('caf.', 'timeout' => 3)).to eq("caf\uFFFD")
+    end
+
+    it 'returns it from a later short read()' do
+      expect(pty_io.read('timeout' => 0.3)).to eq('caf')
+      sleep 1
+      expect(pty_io.read('timeout' => 0)).to eq("\uFFFD")
+    end
+  end
+
+  context 'with a device encoding' do
+    def spawn_encoded(script, encoding)
+      PuppetX::PTY::IO.new.private_init(*PTY.spawn('/bin/sh', '-c', script), PuppetX::PTY::Codec.new(encoding))
+    end
+
+    let(:encoding) { 'ISO-8859-1' }
+    let(:pty_io) { spawn_encoded(script, encoding) }
+    let(:script) { 'sleep 5' }
+
+    after { pty_io.close }
+
+    context 'with non-ASCII output' do
+      let(:script) { 'printf "f\\374r Andr\\351"; sleep 5' }
+
+      it 'returns it as UTF-8' do
+        expect(pty_io.expect('André', 'timeout' => 2)).to eq('für André')
+      end
+    end
+
+    context 'with a split multibyte character' do
+      let(:encoding) { 'Shift_JIS' }
+      let(:script) { 'printf "\\202"; sleep 0.3; printf "\\240"; sleep 5' }
+
+      it 'joins it' do
+        expect(pty_io.expect('あ', 'timeout' => 2)).to eq('あ')
+      end
+    end
+
+    context 'with an unfinished multibyte character' do
+      let(:encoding) { 'Shift_JIS' }
+      let(:script) { 'printf "a\\202"; sleep 5' }
+
+      it 'replaces it once the output stalls' do
+        expect(pty_io.expect("a\uFFFD", 'timeout' => 3)).to eq("a\uFFFD")
+      end
+    end
+
+    context 'when sending' do
+      let(:script) { 'stty -echo; echo ready; head -n 1 | od -An -tx1; sleep 5' }
+
+      before { pty_io.expect('ready\R', 'timeout' => 2) }
+
+      it 'converts puts()' do
+        pty_io.puts('é')
+        expect(pty_io.expect('0a', 'timeout' => 2).split).to eq(%w[e9 0a])
+      end
+
+      it 'converts write()' do
+        pty_io.write("é\n")
+        expect(pty_io.expect('0a', 'timeout' => 2).split).to eq(%w[e9 0a])
+      end
+
+      it 'refuses characters the device can not represent' do
+        error = an_instance_of(Bolt::Error).and have_attributes(kind: 'pty/encoding-error')
+        expect { pty_io.puts('€') }.to raise_error(error)
+        expect { pty_io.type_in('a€') }.to raise_error(error)
+        pty_io.puts('b')
+        expect(pty_io.expect('0a', 'timeout' => 2).split).to eq(%w[62 0a])
+      end
+    end
+
+    context 'when typing' do
+      let(:script) { 'stty -echo -icanon; echo ready; exec cat' }
+
+      it 'matches the converted echo' do
+        pty_io.expect('ready\R', 'timeout' => 2)
+        expect(pty_io.type_in('né', 'timeout' => 2)).to eq('né')
+      end
+    end
+
+    it 'rejects an encoding which is not ASCII compatible' do
+      expect { PuppetX::PTY::Codec.new('UTF-16LE') }.to raise_error(ArgumentError)
+    end
+  end
+
+  context 'with debug messages enabled' do
+    let(:pty_io) { spawn_sh('sleep 5') }
+
+    after { pty_io.close }
+
+    it 'accepts invalid UTF-8' do
+      pty_io.set_debug(true)
+      expect { pty_io.puts("a\xff") }.to output(%r{a\uFFFD}).to_stderr
+      expect { pty_io.puts("\xff".b) }.to output(%r{\uFFFD}).to_stderr
+    end
+  end
 end

@@ -3,6 +3,7 @@
 require 'io/console'
 require 'io/wait'
 require 'pty'
+require_relative 'codec'
 
 # Defined PuppetX namespace
 module PuppetX
@@ -20,14 +21,16 @@ module PuppetX
         @prompt = nil
         @debug = false
         @buffer = new_text # Received, but not yet returned to the caller
-        @partial = ''.b # Bytes of a not yet complete UTF-8 character
+        @codec = nil
+        @received_at = 0
         @stale_prompts = 0 # Prompts still to come from timed out pwp() calls
         @seen = new_text # Consumed text which may hold a part of such a prompt
       end
 
       # Set the input, output and pid parameters. Used by `pty::spawn` function.
       # @api private
-      def private_init(input, output, pid)
+      def private_init(input, output, pid, codec = Codec.new)
+        @codec = codec
         @input = input
         @output = output
         @pid = pid
@@ -96,7 +99,7 @@ module PuppetX
       # @param msg Message to send
       # @return Amount of bytes sent
       def write(msg)
-        @output.write(msg)
+        @output.write(@codec.encode(msg))
       end
 
       # Send a message with terminating line feed appended
@@ -104,7 +107,7 @@ module PuppetX
       # @return Undef
       def puts(msg)
         debug_msg '|>', msg
-        @output.puts(msg)
+        @output.puts(@codec.encode(msg))
       end
 
       # Wait for a pattern to appear (or until timeout expires)
@@ -181,10 +184,12 @@ module PuppetX
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while typing
       def type_in(msg, opts = {})
         timeout = opts['timeout'] || 30
+        chars = msg.chars
+        encoded = chars.map { |c| @codec.encode(c) } # Fail before anything is typed
         read # Flush input
         fail_on_child_exit('typed input to be echoed') do
-          msg.chars.each do |c|
-            @output.putc c
+          chars.zip(encoded).each do |c, bytes|
+            @output.write bytes
             deadline = deadline_in(timeout)
             loop do
               char = next_char(deadline)
@@ -310,34 +315,36 @@ module PuppetX
         off_fiber { sleep seconds }
       end
 
+      # How long to wait for the rest of a character before giving it up, in seconds
+      def stall_timeout
+        1
+      end
+
       # Wait for input until the deadline and add it to the buffer
       # @return false if nothing came
       def fill(deadline, maxlen = 4096)
-        return false unless wait_for_input([deadline - now, 0].max)
+        loop do
+          stalls_at = @received_at + stall_timeout if @codec.pending?
+          return receive(maxlen) if wait_for_input([[deadline, stalls_at].compact.min - now, 0].max)
+          return true if stalls_at && now >= stalls_at && flush_codec
+          return false if now >= deadline
+        end
+      end
 
-        @partial << @input.read_nonblock(maxlen)
-        decode(@partial.bytesize - incomplete_bytes(@partial))
+      def receive(maxlen)
+        @buffer << @codec.decode(@input.read_nonblock(maxlen))
+        @received_at = now
         true
       rescue Errno::EIO, EOFError
-        decode(@partial.bytesize)
+        flush_codec
         raise
       end
 
-      # Move bytes to the text buffer, replacing the invalid ones
-      def decode(size)
-        @buffer << @partial.byteslice(0, size).force_encoding(Encoding::UTF_8).scrub
-        @partial = @partial.byteslice(size, @partial.bytesize - size)
-      end
-
-      # Count the bytes of an unfinished UTF-8 character at the end
-      def incomplete_bytes(bytes)
-        tail = bytes.bytes.last(3)
-        lead = tail.rindex { |b| b.between?(0xC2, 0xF4) }
-        return 0 unless lead && tail.drop(lead + 1).all? { |b| b.between?(0x80, 0xBF) }
-
-        length = tail.size - lead
-        needed = [0xC0, 0xE0, 0xF0].count { |min| tail[lead] >= min } + 1
-        (length < needed) ? length : 0
+      # @return true if it added something to the buffer
+      def flush_codec
+        text = @codec.flush
+        @buffer << text
+        !text.empty?
       end
 
       # Take the text off the buffer, noting any late prompts in it
@@ -411,7 +418,7 @@ module PuppetX
       # @param kind Message kind (anything actually, but mostly reflex was it received or sent)
       # @param msg Message to print
       def debug_msg(kind, msg)
-        $stderr.write kind, ' ', msg.to_s.tr("\e\n\r ", '␛↴↵␣'), "\n" if @debug
+        $stderr.write kind, ' ', msg.to_s.dup.force_encoding(Encoding::UTF_8).scrub.tr("\e\n\r ", '␛↴↵␣'), "\n" if @debug
       end
     end
   end

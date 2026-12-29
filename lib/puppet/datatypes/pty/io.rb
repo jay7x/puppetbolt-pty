@@ -13,7 +13,10 @@
 #   Close streams and terminate the process spawned, with SIGKILL if SIGTERM is
 #   not enough. Returns the exit code as `check()` does.
 # @method write(msg)
-#   Send a message as-is.
+#   Send a message as-is, converted to the device encoding (see `pty::spawn()`).
+#   Sending fails with a `pty/encoding-error` if that encoding can't represent
+#   the message. Received bytes which are invalid in it are replaced by U+FFFD,
+#   as is a multibyte character stalled for more than a second.
 # @method puts(msg)
 #   Send a message with terminating line feed appended.
 # @method read(opts)

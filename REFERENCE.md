@@ -23,7 +23,7 @@ Spawns the specified command on a newly allocated pty.
 **NOTE:** This function is designed to be used in a Bolt plan (not available
 in `apply()` block). See PTY::IO DataType documentation for more details.
 
-#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]] $opts, Callable[PTY::IO] &$block)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]] $opts, Callable[PTY::IO] &$block)`
 
 Spawns the specified command on a newly allocated pty (block form).
 
@@ -52,7 +52,7 @@ a command line string, run by the shell if it uses shell syntax.
 
 ##### `opts`
 
-Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]]`
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]]`
 
 Options hash.
 
@@ -60,6 +60,9 @@ Options:
 
 * **env** `Hash`: Environment variables to set for the command, on top of the
 inherited ones. Undef value removes a variable.
+* **encoding** `String`: Encoding used by the command or device, e.g.
+`ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
+The plan still sends and receives UTF-8 strings.
 
 ##### `&block`
 
@@ -69,7 +72,7 @@ The code block, that is using PTY::IO object yielded to talk to the
 command executed. The process executed is terminated on block exit (see
 `close()` of PTY::IO).
 
-#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]] $opts)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]] $opts)`
 
 Spawns the specified command on a newly allocated pty (non-block form).
 
@@ -98,7 +101,7 @@ a command line string, run by the shell if it uses shell syntax.
 
 ##### `opts`
 
-Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]]}]]`
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]]`
 
 Options hash.
 
@@ -106,6 +109,9 @@ Options:
 
 * **env** `Hash`: Environment variables to set for the command, on top of the
 inherited ones. Undef value removes a variable.
+* **encoding** `String`: Encoding used by the command or device, e.g.
+`ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
+The plan still sends and receives UTF-8 strings.
 
 ## Data types
 
@@ -143,7 +149,10 @@ Returns: `Integer`
 
 #### `PTY::IO.write(param1)`
 
-Send a message as-is.
+Send a message as-is, converted to the device encoding (see `pty::spawn()`).
+Sending fails with a `pty/encoding-error` if that encoding can't represent
+the message. Received bytes which are invalid in it are replaced by U+FFFD,
+as is a multibyte character stalled for more than a second.
 
 Returns: `Integer`
 

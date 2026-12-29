@@ -35,6 +35,18 @@ out of the command line, which other users can see:
   }
 ```
 
+A console which doesn't use UTF-8 needs the `encoding` option. The plan still
+works with UTF-8 strings, the module converts them both ways:
+
+```puppet
+  pty::spawn(['/usr/bin/ssh', $host], { 'encoding' => 'ISO-8859-1' }) |$pty| {
+    # ...
+  }
+```
+
+Sending a character the encoding can't represent fails with a
+`pty/encoding-error`. Invalid bytes received are replaced by U+FFFD.
+
 ### Example 1. Talk to a local shell
 
 ```puppet
