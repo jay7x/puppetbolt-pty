@@ -27,7 +27,7 @@ in `apply()` block). See PTY::IO DataType documentation for more details.
 
 Spawns the specified command on a newly allocated pty (block form).
 
-Returns: `Undef`
+Returns: `Any` Block result.
 
 ##### Examples
 
@@ -53,13 +53,14 @@ The command to spawn.
 Data type: `Callable[PTY::IO]`
 
 The code block, that is using PTY::IO object yielded to talk to the
-command executed.
+command executed. The process executed will be SIGTERM-ed and waited on
+block exit.
 
 #### `pty::spawn(Array[String[1]] $cmd)`
 
 Spawns the specified command on a newly allocated pty (non-block form).
 
-Returns: `PTY::IO` The PTY::IO object
+Returns: `PTY::IO` The PTY::IO object.
 
 ##### Examples
 
@@ -289,6 +290,3 @@ Returns: `Boolean`
 ##### `param1`
 
 Data type: `Boolean`
-
-
-
