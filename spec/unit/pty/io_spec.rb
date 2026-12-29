@@ -340,4 +340,32 @@ describe 'PuppetX::PTY::IO' do
       expect(pty_io.close).to eq(status)
     end
   end
+
+  context 'with options set to undef' do
+    let(:pty_io) { spawn_sh('stty -echo; printf "P> "; while read -r c; do eval "$c"; printf "P> "; done') }
+    let(:opts) { { 'timeout' => nil } }
+
+    after { pty_io.close }
+
+    it 'uses the defaults' do
+      expect(pty_io.expect('P> ', opts)).to eq('P> ')
+      pty_io.set_expected_prompt('P> ')
+      expect(pty_io.pwp('echo hi', opts).strip).to eq('hi')
+      expect(pty_io.read('timeout' => nil, 'maxlen' => nil)).to eq('')
+      pty_io.set_echo(true)
+      expect(pty_io.type_in('echo', opts)).to eq('echo')
+    end
+  end
+
+  context 'with a prompt using a lookahead' do
+    let(:pty_io) { spawn_sh('printf "hi\\nP> "; sleep 5') }
+
+    after { pty_io.close }
+
+    it 'strips the prompt' do
+      pty_io.set_expected_prompt('P>(?= )')
+      allow(pty_io).to receive(:puts)
+      expect(pty_io.pwp('cmd', 'timeout' => 2)).to eq("hi\r\n")
+    end
+  end
 end

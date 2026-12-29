@@ -78,8 +78,8 @@ module PuppetX
       # @return The text read. It's an empty string if there is no input, including
       #   after the process has exited.
       def read(opts = {})
-        deadline = deadline_in(opts.fetch('timeout', 2))
-        maxlen = opts.fetch('maxlen', 4096)
+        deadline = deadline_in(opts['timeout'] || 2)
+        maxlen = opts['maxlen'] || 4096
         raise ArgumentError, 'maxlen must be positive' unless maxlen.positive?
 
         begin
@@ -115,7 +115,8 @@ module PuppetX
       # @return Undef if no prompt was found
       # @raise Bolt::Error (`pty/child-exited`) if the process exits before the pattern appears
       def expect(pattern, opts = {})
-        expect_before(Regexp.new(pattern), deadline_in(opts.fetch('timeout', 10)))
+        match = expect_before(Regexp.new(pattern), deadline_in(opts['timeout'] || 10))
+        match && (match.pre_match + match[0])
       end
 
       # Send a message, wait for the prompt and return the text received
@@ -133,18 +134,16 @@ module PuppetX
         raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt
 
         keep_prompt = opts['keep_prompt'] || false
-        deadline = deadline_in(opts.fetch('timeout', 10))
+        deadline = deadline_in(opts['timeout'] || 10)
         return nil unless skip_stale_prompts(deadline)
 
         fail_on_child_exit(@prompt.inspect) { puts(msg) }
-        result = expect_before(@prompt, deadline)
-        unless result
+        match = expect_before(@prompt, deadline)
+        unless match
           @stale_prompts += 1
           return nil
         end
-        return result if keep_prompt
-
-        result.sub(%r{#{@prompt}\z}, '') # Strip @prompt from the end of the output
+        keep_prompt ? match.pre_match + match[0] : match.pre_match
       end
 
       # Send the message, wait for the prompt, check for the pattern, repeat if not found
@@ -181,7 +180,7 @@ module PuppetX
       # @return Undef if a typed char wasn't echoed back in time
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while typing
       def type_in(msg, opts = {})
-        timeout = opts.fetch('timeout', 30)
+        timeout = opts['timeout'] || 30
         read # Flush input
         fail_on_child_exit('typed input to be echoed') do
           msg.chars.each do |c|
@@ -359,18 +358,23 @@ module PuppetX
         @seen = @seen[-4096..] if @seen.length > 4096
       end
 
+      # Fill the buffer until the block returns something or the deadline passes
+      def await(deadline)
+        loop do
+          found = yield
+          return found if found
+          # Check the clock too, as the input may never stop
+          return yield unless fill(deadline) && now < deadline
+        end
+      end
+
+      # Wait for the pattern and take the text up to the end of it off the buffer
+      # @return MatchData, or nil on timeout
       def expect_before(regexp, deadline)
         fail_on_child_exit(regexp.inspect) do
-          loop do
-            match = regexp.match(@buffer)
-            if match
-              text = consume(match.end(0))
-              debug_msg '<|', text
-              return text
-            end
-            # Check the clock too, as the input may never stop
-            return nil unless fill(deadline) && (now < deadline || regexp.match?(@buffer))
-          end
+          match = await(deadline) { regexp.match(@buffer) }
+          debug_msg '<|', consume(match.end(0)) if match
+          match
         end
       end
 
@@ -378,12 +382,10 @@ module PuppetX
         fail_on_child_exit(@prompt.inspect) do
           while @stale_prompts.positive?
             # The first part of the prompt may have been consumed already
-            match = @prompt.match(@seen + @buffer)
-            if match
-              debug_msg '<|', consume([match.end(0) - @seen.length, 0].max)
-            else
-              return false unless fill(deadline) && (now < deadline || @prompt.match?(@seen + @buffer))
-            end
+            match = await(deadline) { @prompt.match(@seen + @buffer) }
+            return false unless match
+
+            debug_msg '<|', consume([match.end(0) - @seen.length, 0].max)
           end
         end
         true

@@ -22,30 +22,31 @@ describe 'pty::spawn' do
   end
 
   context 'in non-block form' do
-    it 'runs successfully' do
-      allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
-      allow(PTY).to receive(:spawn).and_return([input, output, pid])
-      is_expected.to run.with_params(command).and_return(pty_io)
-      expect(PTY).to have_received(:spawn).with({}, ['/nonexistent', '/nonexistent'], '1', '2', '3')
+    context 'with a mocked PTY' do
+      before do
+        allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
+        allow(PTY).to receive(:spawn).and_return([input, output, pid])
+      end
+
+      it 'runs successfully' do
+        is_expected.to run.with_params(command).and_return(pty_io)
+        expect(PTY).to have_received(:spawn).with({}, ['/nonexistent', '/nonexistent'], '1', '2', '3')
+      end
+
+      it 'passes a string command as is, for the shell to run' do
+        is_expected.to run.with_params('echo a; echo b').and_return(pty_io)
+        expect(PTY).to have_received(:spawn).with({}, 'echo a; echo b')
+      end
+
+      it 'passes the environment variables' do
+        env = { 'FOO' => 'bar', 'HOME' => nil }
+        is_expected.to run.with_params('env', { 'env' => env }).and_return(pty_io)
+        expect(PTY).to have_received(:spawn).with(env, 'env')
+      end
     end
 
     it 'does not run a single-element command through the shell' do
       is_expected.to run.with_params(['echo a; echo b']).and_raise_error(Errno::ENOENT)
-    end
-
-    it 'passes a string command as is, for the shell to run' do
-      allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
-      allow(PTY).to receive(:spawn).and_return([input, output, pid])
-      is_expected.to run.with_params('echo a; echo b').and_return(pty_io)
-      expect(PTY).to have_received(:spawn).with({}, 'echo a; echo b')
-    end
-
-    it 'passes the environment variables' do
-      env = { 'FOO' => 'bar', 'HOME' => nil }
-      allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
-      allow(PTY).to receive(:spawn).and_return([input, output, pid])
-      is_expected.to run.with_params('env', { 'env' => env }).and_return(pty_io)
-      expect(PTY).to have_received(:spawn).with(env, 'env')
     end
 
     it 'rejects an unknown option' do

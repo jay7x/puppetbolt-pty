@@ -50,39 +50,39 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
     attributes => {},
     functions => {
       check => Callable[[], Variant[Integer, Undef]],
-      close => Callable[[], Variant[Integer, Undef]],
+      close => Callable[[], Integer],
       write => Callable[[String[1]], Integer],
       puts => Callable[[String], Undef],
       read => Callable[[
         Struct[{
           maxlen => Optional[Integer[1]],
-          timeout => Optional[Variant[Integer[0], Float]]
+          timeout => Optional[Variant[Integer[0], Float[0.0]]]
         }],
-        0, 1], Variant[String, Undef]
+        0, 1], String
       ],
       set_expected_prompt => Callable[[Variant[Regexp, String]], Regexp],
       expect => Callable[[
         Variant[Regexp, String[1]],
         Struct[{
-          timeout => Optional[Variant[Integer, Float]]
+          timeout => Optional[Variant[Integer[0], Float[0.0]]]
         }],
         1, 2], Variant[String, Undef]
       ],
       pwp => Callable[[
         String[1],
         Struct[{
-          timeout => Optional[Variant[Integer, Float]],
+          timeout => Optional[Variant[Integer[0], Float[0.0]]],
           keep_prompt => Optional[Boolean],
         }],
         1, 2], Variant[String, Undef]
       ],
       pwp_until => Callable[[
         String[1],
-        Regexp,
+        Variant[Regexp, String[1]],
         Struct[{
-          interval => Optional[Variant[Integer[0], Float]],
+          interval => Optional[Variant[Integer[0], Float[0.0]]],
           limit => Optional[Integer[0]],
-          timeout => Optional[Variant[Integer[0], Float]],
+          timeout => Optional[Variant[Integer[0], Float[0.0]]],
           keep_prompt => Optional[Boolean]
         }],
         2, 3], Variant[String, Undef]
@@ -90,7 +90,7 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
       type_in => Callable[[
         String[1],
         Struct[{
-          timeout => Optional[Variant[Integer[0], Float]]
+          timeout => Optional[Variant[Integer[0], Float[0.0]]]
         }],
         1, 2], Variant[String, Undef]
       ],

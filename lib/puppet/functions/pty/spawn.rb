@@ -70,8 +70,6 @@ Puppet::Functions.create_function(:'pty::spawn') do
   end
 
   def spawn_with_block(cmd, opts = {})
-    fail_if_not_in_plan
-
     pty_io = spawn(cmd, opts)
     yield pty_io
   ensure

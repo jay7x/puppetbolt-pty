@@ -137,7 +137,7 @@ Returns: `Variant[Integer, Undef]`
 Close streams and terminate the process spawned, with SIGKILL if SIGTERM is
 not enough. Returns the exit code as `check()` does.
 
-Returns: `Variant[Integer, Undef]`
+Returns: `Integer`
 
 ### <a name="write"></a>`write`
 
@@ -174,11 +174,11 @@ Data type: `String`
 Read the input if any. Returns an empty string if there is none, including
 after the process has exited.
 
-Returns: `Variant[String, Undef]`
+Returns: `String`
 
 ##### `param1`
 
-Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Variant[Integer[0], Float]]}]`
+Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 
 
 
@@ -214,7 +214,7 @@ Data type: `Variant[Regexp, String[1]]`
 
 ##### `param2`
 
-Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]]}]`
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 
 
 
@@ -235,7 +235,7 @@ Data type: `String[1]`
 
 ##### `param2`
 
-Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]], 'keep_prompt' => Optional[Boolean]}]`
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]], 'keep_prompt' => Optional[Boolean]}]`
 
 
 
@@ -256,13 +256,13 @@ Data type: `String[1]`
 
 ##### `param2`
 
-Data type: `Regexp`
+Data type: `Variant[Regexp, String[1]]`
 
 
 
 ##### `param3`
 
-Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float]], 'keep_prompt' => Optional[Boolean]}]`
+Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float[0.0]]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float[0.0]]], 'keep_prompt' => Optional[Boolean]}]`
 
 
 
@@ -285,7 +285,7 @@ Data type: `String[1]`
 
 ##### `param2`
 
-Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float]]}]`
+Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 
 
 
