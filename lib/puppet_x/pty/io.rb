@@ -166,7 +166,7 @@ module PuppetX
           out = pwp(msg, opts)
           return out if out&.match? pattern
 
-          sleep interval if left > 1
+          pause(interval) if left > 1
         end
         nil
       end
@@ -240,15 +240,23 @@ module PuppetX
       # @return Process::Status
       def terminate
         Process.kill('TERM', @pid)
-        deadline = deadline_in(kill_timeout)
-        while now < deadline
-          (_, status) = Process.wait2(@pid, Process::WNOHANG)
-          return status if status
+        status = reap(grace) || off_fiber { reap(kill_timeout - grace) }
+        return status if status
 
-          sleep 0.05
-        end
         Process.kill('KILL', @pid)
         Process.wait2(@pid).last
+      end
+
+      # Wait for the process to exit
+      # @return Process::Status, or nil if it's still running after that time
+      def reap(seconds)
+        deadline = deadline_in(seconds)
+        loop do
+          (_, status) = Process.wait2(@pid, Process::WNOHANG)
+          return status if status || now >= deadline
+
+          sleep 0.01
+        end
       end
 
       def now
@@ -263,10 +271,50 @@ module PuppetX
         String.new(encoding: Encoding::UTF_8)
       end
 
+      # The Bolt executor, if other plan fibers can run while this one waits
+      def parallel_executor
+        return unless defined?(Puppet)
+
+        executor = Puppet.lookup(:bolt_executor) { nil }
+        executor if executor.respond_to?(:run_in_thread) && executor.in_parallel?
+      end
+
+      # Run a blocking wait in a thread inside `parallelize`, so that other fibers
+      # proceed. The block must not touch the state of this object.
+      def off_fiber
+        executor = parallel_executor
+        return yield unless executor
+
+        ok, value = executor.run_in_thread do
+          [true, yield]
+        rescue StandardError => e
+          [false, e]
+        end
+        raise value unless ok
+
+        value
+      end
+
+      # How long to block all fibers before giving up this one, in seconds. Bolt
+      # may take 0.5s to resume a fiber, so quick replies are awaited in place.
+      def grace
+        0.1
+      end
+
+      def wait_for_input(seconds)
+        return @input.wait_readable(seconds) if seconds <= grace
+
+        @input.wait_readable(grace) || off_fiber { @input.wait_readable(seconds - grace) }
+      end
+
+      def pause(seconds)
+        off_fiber { sleep seconds }
+      end
+
       # Wait for input until the deadline and add it to the buffer
       # @return false if nothing came
       def fill(deadline, maxlen = 4096)
-        return false unless @input.wait_readable([deadline - now, 0].max)
+        return false unless wait_for_input([deadline - now, 0].max)
 
         @partial << @input.read_nonblock(maxlen)
         decode(@partial.bytesize - incomplete_bytes(@partial))

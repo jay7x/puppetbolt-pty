@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'bolt/error'
+require 'bolt/executor'
 require 'pty'
 require 'puppet_x/pty/io'
 
@@ -222,6 +223,56 @@ describe 'PuppetX::PTY::IO' do
     it 'notices it when the caller reads the first half only' do
       expect(pty_io.read('timeout' => 1.3)).to eq('P>')
       expect(pty_io.pwp('echo second', 'timeout' => 3).strip).to eq('second')
+    end
+  end
+
+  context 'when running in a parallel plan' do
+    let(:executor) { instance_double(Bolt::Executor, in_parallel?: true) }
+    let(:pty_io) { spawn_sh(script) }
+    let(:script) { 'sleep 0.5; echo done; sleep 5' }
+
+    before do
+      allow(executor).to receive(:run_in_thread).and_yield
+      allow(Puppet).to receive(:lookup).and_call_original
+      allow(Puppet).to receive(:lookup).with(:bolt_executor).and_return(executor)
+      allow(pty_io).to receive(:kill_timeout).and_return(0.5)
+    end
+
+    after { pty_io.close }
+
+    it 'yields the fiber while waiting for the output' do
+      expect(pty_io.expect('done', 'timeout' => 3)).to eq('done')
+      expect(executor).to have_received(:run_in_thread).once
+    end
+
+    it 'returns nil on timeout' do
+      expect(pty_io.expect('nomatch', 'timeout' => 0.3)).to be_nil
+    end
+
+    it 'yields the fiber while pwp_until() sleeps' do
+      allow(pty_io).to receive_messages(pwp: 'no', sleep: nil)
+      pty_io.pwp_until('cmd', %r{yes}, 'limit' => 2, 'interval' => 7)
+      expect(executor).to have_received(:run_in_thread).once
+      expect(pty_io).to have_received(:sleep).with(7)
+    end
+
+    context 'with output which is there already' do
+      let(:script) { 'echo done; sleep 5' }
+
+      it 'keeps the fiber' do
+        expect(pty_io.expect('done', 'timeout' => 3)).to eq('done')
+        expect(executor).not_to have_received(:run_in_thread)
+      end
+    end
+
+    context 'with a child ignoring TERM and HUP' do
+      let(:script) { 'trap "" TERM HUP; echo done; exec sleep 30' }
+
+      it 'yields the fiber while close() waits' do
+        pty_io.expect('done', 'timeout' => 3)
+        expect(pty_io.close).to eq(128 + Signal.list['KILL'])
+        expect(executor).to have_received(:run_in_thread).once
+      end
     end
   end
 

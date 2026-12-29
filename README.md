@@ -72,8 +72,7 @@ code. By using this example code, you acknowledge that you do so at your own
 risk!
 
 ```puppet
-  # Hosts are configured one at a time: PTY calls block the whole plan
-  $targets.get_targets.each |$t| {
+  $targets.get_targets.parallelize |$t| {
     pty::spawn(['/usr/bin/ssh', $t.vars.get('bmc_host')]) |$bmc| {
       $bmc.set_raw()
       $bmc.expect(/^(\/[^>]+>|racadm>>)/, timeout => 60) # Wait for prompt
@@ -85,13 +84,13 @@ risk!
         'set BIOS.ProcSettings.LogicalProc Disabled', # No HyperThreading
         'set BIOS.SysProfileSettings.SysProfile PerfOptimized',
       ].each |$cmd| {
-        $bmc.pwp($cmd, timeout => 60).lest || { fail("Timed out: ${cmd}") }
+        $bmc.pwp($cmd, timeout => 60).lest || { fail_plan("Timed out: ${cmd}") }
       }
 
       # Create job to setup BIOS on reboot
       $bios_setup_jid = $bmc.pwp('jobqueue create BIOS.Setup.1-1') ? {
         /Commit JID = JID_(\d+)/ => "JID_${1}",
-        default => fail('Cannot create BIOS.Setup.1-1 job'),
+        default => fail_plan('Cannot create BIOS.Setup.1-1 job'),
       }
 
       if $reboot {
@@ -100,12 +99,23 @@ risk!
         # Check the job status until regex matches or timeout happens.
         # Do 20 tries, sleeping 15 sec before next try.
         $bmc.pwp_until("jobqueue view -i ${bios_setup_jid}", /^Message=\[PR19:/, interval => 15, limit => 20).lest || {
-          fail("Job ${bios_setup_jid} doesn't succeed in time")
+          fail_plan("Job ${bios_setup_jid} doesn't succeed in time")
         }
       }
     }
   }
 ```
+
+### Parallel execution
+
+Inside `parallelize()` or `background()`, the other blocks keep running while one
+waits for output, for the `pwp_until()` interval or for a process to exit. A
+block which receives output without a pause holds the others up, until the call
+returns. Don't share a PTY::IO object between parallel blocks.
+
+To fail one block of `parallelize()` and let the others finish, use
+`fail_plan()`. `fail()` stops the whole plan, leaving the other blocks
+unfinished.
 
 ### Prompts and patterns
 
