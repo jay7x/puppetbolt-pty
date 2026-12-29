@@ -22,6 +22,7 @@ module PuppetX
         @buffer = new_text # Received, but not yet returned to the caller
         @partial = ''.b # Bytes of a not yet complete UTF-8 character
         @stale_prompts = 0 # Prompts still to come from timed out pwp() calls
+        @seen = new_text # Consumed text which may hold a part of such a prompt
       end
 
       # Set the input, output and pid parameters. Used by `pty::spawn` function.
@@ -45,6 +46,7 @@ module PuppetX
       # @return The prompt as a Regexp object
       def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
         @stale_prompts = 0
+        @seen = new_text
         @prompt = Regexp.new(prompt)
       end
 
@@ -294,8 +296,19 @@ module PuppetX
       # Take the text off the buffer, noting any late prompts in it
       def consume(length)
         text = @buffer.slice!(0, length)
-        @stale_prompts = [@stale_prompts - text.scan(@prompt).size, 0].max if @stale_prompts.positive?
+        note_late_prompts(text) if @stale_prompts.positive?
         text
+      end
+
+      # Count off the late prompts, which may be split between consumed pieces
+      def note_late_prompts(text)
+        @seen << text
+        while @stale_prompts.positive? && (match = @prompt.match(@seen))
+          @seen = match.post_match
+          @stale_prompts -= 1
+        end
+        @seen = new_text if @stale_prompts.zero?
+        @seen = @seen[-4096..] if @seen.length > 4096
       end
 
       def expect_before(regexp, deadline)
@@ -314,8 +327,18 @@ module PuppetX
       end
 
       def skip_stale_prompts(deadline)
-        nil while @stale_prompts.positive? && expect_before(@prompt, deadline)
-        @stale_prompts.zero?
+        fail_on_child_exit(@prompt.inspect) do
+          while @stale_prompts.positive?
+            # The first part of the prompt may have been consumed already
+            match = @prompt.match(@seen + @buffer)
+            if match
+              debug_msg '<|', consume([match.end(0) - @seen.length, 0].max)
+            else
+              return false unless fill(deadline) && (now < deadline || @prompt.match?(@seen + @buffer))
+            end
+          end
+        end
+        true
       end
 
       def next_char(deadline)

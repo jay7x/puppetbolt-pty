@@ -198,6 +198,33 @@ describe 'PuppetX::PTY::IO' do
     end
   end
 
+  context 'when a late prompt arrives in two halves' do
+    let(:script) do
+      'stty -echo; printf "P>> "; read -r c; sleep 1; printf "P>"; sleep 1; printf "> "; ' \
+        'while read -r c; do eval "$c"; printf "P>> "; done'
+    end
+    let(:pty_io) do
+      spawn_sh(script).tap do |io|
+        io.expect('P>> ', 'timeout' => 2)
+        io.set_expected_prompt('P>> ')
+        io.pwp('slow', 'timeout' => 0.2)
+      end
+    end
+
+    after { pty_io.close }
+
+    it 'notices it when the caller reads both halves' do
+      expect(pty_io.read('timeout' => 1.3)).to eq('P>')
+      expect(pty_io.read('timeout' => 1.5)).to eq('> ')
+      expect(pty_io.pwp('echo second', 'timeout' => 2).strip).to eq('second')
+    end
+
+    it 'notices it when the caller reads the first half only' do
+      expect(pty_io.read('timeout' => 1.3)).to eq('P>')
+      expect(pty_io.pwp('echo second', 'timeout' => 3).strip).to eq('second')
+    end
+  end
+
   context 'when pwp_until() repeats the command' do
     let(:pty_io) { PuppetX::PTY::IO.new }
     let(:opts) { { 'limit' => 3, 'interval' => 7, 'keep_prompt' => true } }
