@@ -53,8 +53,8 @@ The command to spawn.
 Data type: `Callable[PTY::IO]`
 
 The code block, that is using PTY::IO object yielded to talk to the
-command executed. The process executed will be SIGTERM-ed and waited on
-block exit.
+command executed. The process executed is terminated on block exit (see
+`close()` of PTY::IO).
 
 #### `pty::spawn(Array[String[1]] $cmd)`
 
@@ -99,8 +99,8 @@ The following functions are available in the `PTY::IO` data type.
 
 #### `PTY::IO.check`
 
-Check if the process is alive. Returns Undef if it is, or its exit status
-otherwise.
+Check if the process is alive. Returns Undef if it is, or its exit code
+otherwise (128 + signal number if it was killed by a signal).
 
 Returns: `Variant[Integer, Undef]`
 
@@ -108,7 +108,8 @@ Returns: `Variant[Integer, Undef]`
 
 #### `PTY::IO.close`
 
-Close streams and kill the process spawned.
+Close streams and terminate the process spawned, with SIGKILL if SIGTERM is
+not enough. Returns the exit code as `check()` does.
 
 Returns: `Variant[Integer, Undef]`
 

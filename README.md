@@ -113,6 +113,11 @@ example when an SSH session drops. A plan can catch it:
 
 A timeout is not an error, these methods return Undef then.
 
+`check()` and `close()` return the exit code of the process, or 128 + signal
+number if it was killed by a signal. `close()` sends `TERM`, then `KILL` if the
+process is still running 5 seconds later. Closing the PTY also sends `HUP`, so a
+process closed while running usually reports 129 or 143.
+
 ### Timeouts
 
 `timeout` limits the total time of `read()`, `expect()` and `pwp()`, however much

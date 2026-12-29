@@ -195,25 +195,51 @@ module PuppetX
 
       # Check the process status
       # @return Undef if process is alive
-      # @return Process exit status if exited
+      # @return Exit code if exited, or 128 + signal number if killed by a signal
       def check
-        @status ||= ::PTY.check(@pid, false)
-        @status&.to_i
+        unless @status
+          status = ::PTY.check(@pid, false)
+          @status = status unless status&.stopped? # A stopped process is still alive
+        end
+        @status && exit_code(@status)
       end
 
-      # Close the streams and kill the process spawned
-      # @return Process exit status
+      # Close the streams and terminate the process spawned. It gets SIGKILL if
+      # it's still running 5 seconds after SIGTERM.
+      # @return Exit code, or 128 + signal number if killed by a signal
       def close
         @input.close
         @output.close
-        unless @status # Don't signal a reaped process, its PID may be reused already
-          Process.kill('TERM', @pid)
-          (_, @status) = Process.wait2(@pid)
-        end
-        @status.to_i
+        @status ||= terminate # Don't signal a reaped process, its PID may be reused already
+        exit_code(@status)
       end
 
       private
+
+      # How long close() waits after SIGTERM before sending SIGKILL, in seconds.
+      # Not a constant, as Bolt may load this file twice.
+      def kill_timeout
+        5
+      end
+
+      def exit_code(status)
+        status.exited? ? status.exitstatus : 128 + status.termsig
+      end
+
+      # Stop the process and reap it
+      # @return Process::Status
+      def terminate
+        Process.kill('TERM', @pid)
+        deadline = deadline_in(kill_timeout)
+        while now < deadline
+          (_, status) = Process.wait2(@pid, Process::WNOHANG)
+          return status if status
+
+          sleep 0.05
+        end
+        Process.kill('KILL', @pid)
+        Process.wait2(@pid).last
+      end
 
       def now
         Process.clock_gettime(Process::CLOCK_MONOTONIC)

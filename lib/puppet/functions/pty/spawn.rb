@@ -18,8 +18,8 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   The command to spawn.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
-  #   command executed. The process executed will be SIGTERM-ed and waited on
-  #   block exit.
+  #   command executed. The process executed is terminated on block exit (see
+  #   `close()` of PTY::IO).
   # @return Block result.
   #
   # @example Spawn /bin/sh and get the hostname

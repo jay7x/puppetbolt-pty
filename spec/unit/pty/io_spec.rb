@@ -59,7 +59,7 @@ describe 'PuppetX::PTY::IO' do
     it 'keeps returning the status from check() and close()' do
       wait_for_exit(pty_io)
       status = pty_io.check
-      expect(status).to eq(3 << 8)
+      expect(status).to eq(3)
       expect(pty_io.check).to eq(status)
       expect(pty_io.close).to eq(status)
       expect(pty_io.close).to eq(status)
@@ -153,6 +153,43 @@ describe 'PuppetX::PTY::IO' do
     it 'accepts the late prompt being read by the caller' do
       expect(pty_io.read('timeout' => 1.5)).to include('first')
       expect(pty_io.pwp('echo second', 'timeout' => 3).strip).to eq('second')
+    end
+  end
+
+  context 'when the child is killed or stopped' do
+    let(:pty_io) { spawn_sh(script) }
+
+    after { pty_io.close }
+
+    context 'with a child killed by a signal' do
+      let(:script) { 'kill -TERM $$' }
+
+      it 'returns 128 + signal number' do
+        wait_for_exit(pty_io)
+        expect(pty_io.check).to eq(128 + Signal.list['TERM'])
+        expect(pty_io.close).to eq(128 + Signal.list['TERM'])
+      end
+    end
+
+    context 'with a child ignoring TERM and HUP' do
+      let(:script) { 'trap "" TERM HUP; echo ready; exec sleep 30' }
+
+      it 'kills it on close()' do
+        allow(pty_io).to receive(:kill_timeout).and_return(0.5)
+        pty_io.expect('ready', 'timeout' => 2)
+        expect(pty_io.close).to eq(128 + Signal.list['KILL'])
+      end
+    end
+
+    context 'with a stopped child' do
+      let(:script) { 'echo ready; kill -STOP $$; exit 3' }
+
+      it 'treats it as alive' do
+        allow(pty_io).to receive(:kill_timeout).and_return(0.5)
+        pty_io.expect('ready', 'timeout' => 2)
+        sleep 0.2
+        expect(pty_io.check).to be_nil
+      end
     end
   end
 

@@ -7,10 +7,11 @@
 # to be created manually.
 #
 # @method check
-#   Check if the process is alive. Returns Undef if it is, or its exit status
-#   otherwise.
+#   Check if the process is alive. Returns Undef if it is, or its exit code
+#   otherwise (128 + signal number if it was killed by a signal).
 # @method close
-#   Close streams and kill the process spawned.
+#   Close streams and terminate the process spawned, with SIGKILL if SIGTERM is
+#   not enough. Returns the exit code as `check()` does.
 # @method write(msg)
 #   Send a message as-is.
 # @method puts(msg)
