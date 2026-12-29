@@ -159,6 +159,11 @@ for its prompt and discards its output before sending anything. If the prompt
 doesn't come, it returns Undef without sending. Call `set_expected_prompt()` to
 stop waiting.
 
+The same applies to the retries of `pwp_until()`. An attempt which follows a
+timed out one sends the command again only after the old prompt has arrived. If
+that prompt never arrives, or doesn't match the expected one, the remaining
+attempts send nothing, whatever `limit` is.
+
 ## Reference
 
 For detailed information on functions and types, see [REFERENCE.md](https://github.com/jay7x/puppetbolt-pty/blob/main/REFERENCE.md).
