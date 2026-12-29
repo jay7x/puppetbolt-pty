@@ -15,7 +15,8 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # Spawns the specified command on a newly allocated pty (block form).
   #
   # @param cmd
-  #   The command and its arguments. No shell is involved.
+  #   Either an array of the program and its arguments, run without a shell, or
+  #   a command line string, run by the shell if it uses shell syntax.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
   #   command executed. The process executed is terminated on block exit (see
@@ -31,7 +32,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   }
   #
   dispatch :spawn_with_block do
-    param 'Array[String[1], 1]', :cmd
+    param 'Variant[String[1], Array[String[1], 1]]', :cmd
     block_param 'Callable[PTY::IO]', :block
     return_type 'Any'
   end
@@ -39,7 +40,8 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # Spawns the specified command on a newly allocated pty (non-block form).
   #
   # @param cmd
-  #   The command and its arguments. No shell is involved.
+  #   Either an array of the program and its arguments, run without a shell, or
+  #   a command line string, run by the shell if it uses shell syntax.
   # @return The PTY::IO object.
   #
   # @example Spawn /bin/sh and get the hostname
@@ -51,7 +53,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   $pty.close()
   #
   dispatch :spawn do
-    param 'Array[String[1], 1]', :cmd
+    param 'Variant[String[1], Array[String[1], 1]]', :cmd
     return_type 'PTY::IO'
   end
 
@@ -67,9 +69,9 @@ Puppet::Functions.create_function(:'pty::spawn') do
   def spawn(cmd)
     fail_if_not_in_plan
 
-    # A single string would be run by the shell, the [path, argv0] form is not
-    program, *args = cmd
-    (input, output, pid) = PTY.spawn([program, program], *args)
+    # A lone string is run by the shell, the [path, argv0] form never is
+    argv = cmd.is_a?(String) ? [cmd] : [[cmd.first, cmd.first], *cmd.drop(1)]
+    (input, output, pid) = PTY.spawn(*argv)
     pty_io = PuppetX::PTY::IO.new
     pty_io.private_init(input, output, pid)
   end

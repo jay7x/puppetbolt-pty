@@ -33,8 +33,16 @@ describe 'pty::spawn' do
       is_expected.to run.with_params(['echo a; echo b']).and_raise_error(Errno::ENOENT)
     end
 
+    it 'passes a string command as is, for the shell to run' do
+      allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
+      allow(PTY).to receive(:spawn).and_return([input, output, pid])
+      is_expected.to run.with_params('echo a; echo b').and_return(pty_io)
+      expect(PTY).to have_received(:spawn).with('echo a; echo b')
+    end
+
     it 'rejects an empty command' do
       is_expected.to run.with_params([]).and_raise_error(ArgumentError)
+      is_expected.to run.with_params('').and_raise_error(ArgumentError)
     end
   end
 end

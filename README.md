@@ -18,9 +18,12 @@ allocated PTY. In a block form, this function yields a PTY::IO object as a
 block parameter. When the function has no block, it'll return a PTY::IO object.
 Use the PTY::IO object to interact with the process spawned.
 
-The command is an array of the program and its arguments, and it isn't run by a
-shell. To use shell syntax, run the shell explicitly, like
-`['/bin/sh', '-c', 'echo a; echo b']`.
+The command can be given in two forms:
+
+* An array of the program and its arguments, like `['/usr/bin/ssh', $host]`. No
+  shell is involved.
+* A string, like `'echo a; echo b'`. It's run by `/bin/sh` if it uses shell
+  syntax. Don't interpolate untrusted values into it, use the array form.
 
 ### Example 1. Talk to /bin/sh locally
 
