@@ -7,7 +7,8 @@
 # to be created manually.
 #
 # @method check
-#   Check if the process is alive.
+#   Check if the process is alive. Returns Undef if it is, or its exit status
+#   otherwise.
 # @method close
 #   Close streams and kill the process spawned.
 # @method write(msg)
@@ -15,19 +16,22 @@
 # @method puts(msg)
 #   Send a message with terminating line feed appended.
 # @method read(opts)
-#   Read the input if any.
+#   Read the input if any. Returns an empty string if there is none, including
+#   after the process has exited.
 # @method set_expected_prompt(prompt)
 #   Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
 # @method expect(pattern, opts)
-#   Wait for a pattern to appear (or until timeout expires).
+#   Wait for a pattern to appear (or until timeout expires). Fails if the
+#   process exits first.
 # @method pwp(msg, opts)
-#   Send a message, wait for the prompt and return the text received.
+#   Send a message, wait for the prompt and return the text received. Fails if
+#   the process exits first.
 # @method pwp_until(msg, prompt, opts)
 #   Send the message, wait for the prompt, check for the pattern, repeat if not
-#   found.
+#   found. Fails if the process exits while waiting for the prompt.
 # @method type_in(msg, opts)
 #   Send a message by typing a char and waiting for it to be echoed back by
-#   console before typing a next one.
+#   console before typing a next one. Fails if the process exits while typing.
 # @method set_raw
 #   Switch the pty to raw mode.
 # @method set_cooked

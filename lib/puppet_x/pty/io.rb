@@ -3,6 +3,7 @@
 require 'io/console'
 require 'io/wait'
 require 'expect'
+require 'pty'
 
 # Defined PuppetX namespace
 module PuppetX; end
@@ -17,6 +18,7 @@ class PuppetX::PTY::IO
     @input = nil
     @output = nil
     @pid = nil
+    @status = nil
     @prompt = nil
     @debug = false
   end
@@ -69,12 +71,17 @@ class PuppetX::PTY::IO
   # @param opts Option hash
   # @option opts timeout How long to wait for more input coming
   # @option opts maxlen How many bytes to read at once
-  # @return The text read
+  # @return The text read. It's an empty string if there is no input, including
+  #   after the process has exited.
   def read(opts = {})
     timeout = opts.fetch('timeout', 2)
     maxlen = opts.fetch('maxlen', 4096)
     buf = ''
-    buf += @input.read_nonblock(maxlen) while @input.wait_readable(timeout)
+    begin
+      buf += @input.read_nonblock(maxlen) while @input.wait_readable(timeout)
+    rescue Errno::EIO, EOFError
+      # The process has exited. Keep what was read so far.
+    end
     debug_msg '<|', buf
     buf
   end
@@ -100,9 +107,11 @@ class PuppetX::PTY::IO
   # @option opts timeout How long to look for the prompt
   # @return The text received on success
   # @return Undef if no prompt was found
+  # @raise RuntimeError if the process exits before the pattern appears
   def expect(pattern, opts = {})
     timeout = opts.fetch('timeout', 10)
-    result = @input.expect(Regexp.new(pattern), timeout)
+    regexp = Regexp.new(pattern)
+    result = fail_on_child_exit(regexp.inspect) { @input.expect(regexp, timeout) }
     return nil unless result
     debug_msg '<|', result[0]
     result[0]
@@ -115,10 +124,11 @@ class PuppetX::PTY::IO
   # @option opts keep_prompt Do not delete prompt from the end of the text received
   # @return The text received on success
   # @return Undef if no prompt was found
+  # @raise RuntimeError if the process exits before the prompt appears
   def pwp(msg, opts = {})
     raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt
     keep_prompt = opts.delete('keep_prompt') || false
-    puts(msg)
+    fail_on_child_exit(@prompt.inspect) { puts(msg) }
     result = expect(@prompt, opts)
     return nil unless result
     return result if keep_prompt
@@ -134,6 +144,7 @@ class PuppetX::PTY::IO
   # @option opts timeout How long to look for the prompt on every iteration (see `expect()` method)
   # @return The text received on success
   # @return Undef if no prompt nor pattern was found
+  # @raise RuntimeError if the process exits while waiting for the prompt
   def pwp_until(msg, pattern, opts = {})
     limit = opts.delete('limit') || 1
     interval = opts.delete('interval') || 10
@@ -153,18 +164,20 @@ class PuppetX::PTY::IO
   # @param opts Options hash (see read() for options supported)
   # @return Original message on success
   # @return Undef if no typed char was echoed back
+  # @raise RuntimeError if the process exits while typing
   def type_in(msg, opts = {})
     read(opts) # Flush input
-    msg.chars.each do |c|
-      @output.putc c
-      loop do
-        return nil unless @input.wait_readable(30) # Return Undef if timeout expired and no input here
-        i = @input.getc
-        break if i == c
+    fail_on_child_exit('typed input to be echoed') do
+      msg.chars.each do |c|
+        @output.putc c
+        loop do
+          return nil unless @input.wait_readable(30) # Return Undef if timeout expired and no input here
+          break if @input.readchar == c
+        end
       end
+      debug_msg '|>', msg
+      @output.putc "\n"
     end
-    debug_msg '|>', msg
-    @output.putc "\n"
     msg
   end
 
@@ -172,8 +185,8 @@ class PuppetX::PTY::IO
   # @return Undef if process is alive
   # @return Process exit status if exited
   def check
-    ps = PTY.check(@pid, false)
-    ps&.to_i
+    @status ||= PTY.check(@pid, false)
+    @status&.to_i
   end
 
   # Close the streams and kill the process spawned
@@ -181,12 +194,22 @@ class PuppetX::PTY::IO
   def close
     @input.close
     @output.close
-    Process.kill('TERM', @pid)
-    (_, status) = Process.wait2(@pid)
-    status&.to_i
+    unless @status # Don't signal a reaped process, its PID may be reused already
+      Process.kill('TERM', @pid)
+      (_, @status) = Process.wait2(@pid)
+    end
+    @status.to_i
   end
 
   private
+
+  # Turn the OS error caused by the process exit into a readable one
+  # @param waiting_for What was awaited, for the error message
+  def fail_on_child_exit(waiting_for)
+    yield
+  rescue Errno::EIO, EOFError
+    raise "PTY child process exited while waiting for #{waiting_for}"
+  end
 
   # Print debug message of a kind on stderr
   # @param kind Message kind (anything actually, but mostly reflex was it received or sent)

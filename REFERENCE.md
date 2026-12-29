@@ -99,7 +99,8 @@ The following functions are available in the `PTY::IO` data type.
 
 #### `PTY::IO.check`
 
-Check if the process is alive.
+Check if the process is alive. Returns Undef if it is, or its exit status
+otherwise.
 
 Returns: `Variant[Integer, Undef]`
 
@@ -143,7 +144,8 @@ Data type: `String`
 
 #### `PTY::IO.read(param1)`
 
-Read the input if any.
+Read the input if any. Returns an empty string if there is none, including
+after the process has exited.
 
 Returns: `Variant[String, Undef]`
 
@@ -171,7 +173,8 @@ Data type: `Variant[Regexp, String]`
 
 #### `PTY::IO.expect(param1, param2)`
 
-Wait for a pattern to appear (or until timeout expires).
+Wait for a pattern to appear (or until timeout expires). Fails if the
+process exits first.
 
 Returns: `Variant[String, Undef]`
 
@@ -191,7 +194,8 @@ Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]]}]`
 
 #### `PTY::IO.pwp(param1, param2)`
 
-Send a message, wait for the prompt and return the text received.
+Send a message, wait for the prompt and return the text received. Fails if
+the process exits first.
 
 Returns: `Variant[String, Undef]`
 
@@ -212,7 +216,7 @@ Data type: `Struct[{'timeout' => Optional[Variant[Integer, Float]], 'keep_prompt
 #### `PTY::IO.pwp_until(param1, param2, param3)`
 
 Send the message, wait for the prompt, check for the pattern, repeat if not
-found.
+found. Fails if the process exits while waiting for the prompt.
 
 Returns: `Variant[String, Undef]`
 
@@ -239,7 +243,7 @@ Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float]], 'limit' 
 #### `PTY::IO.type_in(param1)`
 
 Send a message by typing a char and waiting for it to be echoed back by
-console before typing a next one.
+console before typing a next one. Fails if the process exits while typing.
 
 Returns: `Variant[String, Undef]`
 
