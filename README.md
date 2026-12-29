@@ -72,25 +72,25 @@ code. By using this example code, you acknowledge that you do so at your own
 risk!
 
 ```puppet
-  $targets.get_targets.parallelize |$t| {
+  # Hosts are configured one at a time: PTY calls block the whole plan
+  $targets.get_targets.each |$t| {
     pty::spawn(['/usr/bin/ssh', $t.vars.get('bmc_host')]) |$bmc| {
       $bmc.set_raw()
       $bmc.expect(/^(\/[^>]+>|racadm>>)/, timeout => 60) # Wait for prompt
       $bmc.set_expected_prompt(/\Rracadm>>/)
       $bmc.pwp('racadm') # Not needed on newer iDRAC but does no real harm
 
-      # Use HTML5 VirtualConsole
-      $bmc.pwp('set iDRAC.VirtualConsole.PluginType HTML5')
-
-      ## BIOS setup
-      # Disable HyperThreading
-      $bmc.pwp('set BIOS.ProcSettings.LogicalProc Disabled')
-      # Use PerfOptimized system profile
-      $bmc.pwp('set BIOS.SysProfileSettings.SysProfile PerfOptimized')
+      [
+        'set iDRAC.VirtualConsole.PluginType HTML5', # HTML5 VirtualConsole
+        'set BIOS.ProcSettings.LogicalProc Disabled', # No HyperThreading
+        'set BIOS.SysProfileSettings.SysProfile PerfOptimized',
+      ].each |$cmd| {
+        $bmc.pwp($cmd, timeout => 60).lest || { fail("Timed out: ${cmd}") }
+      }
 
       # Create job to setup BIOS on reboot
       $bios_setup_jid = $bmc.pwp('jobqueue create BIOS.Setup.1-1') ? {
-        /^Commit JID = JID_(\d+)$/ => "JID_${1}",
+        /Commit JID = JID_(\d+)/ => "JID_${1}",
         default => fail('Cannot create BIOS.Setup.1-1 job'),
       }
 
