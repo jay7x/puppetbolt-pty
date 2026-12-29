@@ -13,8 +13,9 @@ describe 'pty::spawn' do
   let(:pid) { 123_456 }
 
   include BoltSpec::BoltContext
+
   # This function should always be tested in the Bolt context
-  around(:each) do |example|
+  around do |example|
     in_bolt_context do
       example.run
     end
@@ -22,9 +23,10 @@ describe 'pty::spawn' do
 
   context 'in non-block form' do
     it 'runs successfully' do
-      expect(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
-      expect(PTY).to receive(:spawn).with(*command).and_return([input, output, pid])
+      allow(PuppetX::PTY::IO).to receive(:new).and_return(pty_io)
+      allow(PTY).to receive(:spawn).with(*command).and_return([input, output, pid])
       is_expected.to run.with_params(command).and_return(pty_io)
+      expect(PTY).to have_received(:spawn).with(*command)
     end
   end
 end
