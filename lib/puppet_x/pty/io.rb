@@ -187,6 +187,9 @@ module PuppetX
               break if char == c
             end
           end
+          # The kernel echoes input even after the child exit, make sure it's alive
+          deadline = deadline_in(1)
+          nil while fill(deadline_in(0)) && now < deadline
           debug_msg '|>', msg
           @output.putc "\n"
         end

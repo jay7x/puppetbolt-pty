@@ -53,6 +53,11 @@ describe 'PuppetX::PTY::IO' do
     end
 
     it 'raises from type_in()' do
+      # Give the kernel time to echo the input, which it does for an exited child too
+      allow(pty_io).to receive(:next_char).and_wrap_original do |original, *args|
+        sleep 0.02
+        original.call(*args)
+      end
       expect { pty_io.type_in('hello', 'timeout' => 1) }.to raise_error(child_exited)
     end
 
