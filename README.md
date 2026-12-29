@@ -25,10 +25,11 @@ The command can be given in two forms:
 * A string, like `'echo a; echo b'`. It's run by `/bin/sh` if it uses shell
   syntax. Don't interpolate untrusted values into it, use the array form.
 
-### Example 1. Talk to /bin/sh locally
+### Example 1. Talk to a local shell
 
 ```puppet
-  $pty = pty::spawn(['/bin/sh', '--norc'])
+  # `--noediting` keeps terminal control sequences out of the output
+  $pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
   # Enable debug messages on stderr
   $pty.set_debug(true)
   # Switch PTY to raw mode
@@ -47,8 +48,11 @@ The command can be given in two forms:
   $hostname = $pty.pwp('hostname').strip()
   out::verbose($hostname)
 
-  # Type '# Hello world'
+  # Type '# Hello world'. `type_in()` needs echo, which raw mode switches off.
+  $pty.set_echo(true)
   out::verbose($pty.type_in('# Hello world'))
+  $pty.expect(/pty::io\$ /) # Consume the prompt printed after the typed line
+  $pty.set_echo(false)
 
   # Print current unix time and check if last digit is 0. Repeat 11 times if
   # not, waiting 1 sec before next iteration. Return unix time matching.

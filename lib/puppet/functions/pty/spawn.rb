@@ -23,8 +23,9 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   `close()` of PTY::IO).
   # @return Block result.
   #
-  # @example Spawn /bin/sh and get the hostname
-  #   pty::spawn(['/bin/sh', '--norc']) |$pty| {
+  # @example Spawn a shell and get the hostname
+  #   pty::spawn(['/bin/bash', '--norc', '--noediting']) |$pty| {
+  #     $pty.set_raw()
   #     $pty.puts('export PS1="pty::io$ "')
   #     $pty.read()
   #     $pty.set_expected_prompt(/\Rpty::io\$ /)
@@ -44,8 +45,9 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   a command line string, run by the shell if it uses shell syntax.
   # @return The PTY::IO object.
   #
-  # @example Spawn /bin/sh and get the hostname
-  #   $pty = pty::spawn(['/bin/sh', '--norc'])
+  # @example Spawn a shell and get the hostname
+  #   $pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
+  #   $pty.set_raw()
   #   $pty.puts('export PS1="pty::io$ "')
   #   $pty.read()
   #   $pty.set_expected_prompt(/\Rpty::io\$ /)

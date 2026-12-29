@@ -31,10 +31,11 @@ Returns: `Any` Block result.
 
 ##### Examples
 
-###### Spawn /bin/sh and get the hostname
+###### Spawn a shell and get the hostname
 
 ```puppet
-pty::spawn(['/bin/sh', '--norc']) |$pty| {
+pty::spawn(['/bin/bash', '--norc', '--noediting']) |$pty| {
+  $pty.set_raw()
   $pty.puts('export PS1="pty::io$ "')
   $pty.read()
   $pty.set_expected_prompt(/\Rpty::io\$ /)
@@ -65,10 +66,11 @@ Returns: `PTY::IO` The PTY::IO object.
 
 ##### Examples
 
-###### Spawn /bin/sh and get the hostname
+###### Spawn a shell and get the hostname
 
 ```puppet
-$pty = pty::spawn(['/bin/sh', '--norc'])
+$pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
+$pty.set_raw()
 $pty.puts('export PS1="pty::io$ "')
 $pty.read()
 $pty.set_expected_prompt(/\Rpty::io\$ /)
