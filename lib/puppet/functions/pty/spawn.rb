@@ -24,6 +24,11 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @option opts [String] encoding Encoding used by the command or device, e.g.
   #   `ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
   #   The plan still sends and receives UTF-8 strings.
+  # @option opts [Boolean] debug Enable debug messages on stderr, as `set_debug(true)` does.
+  # @option opts [Boolean] raw Switch the pty to raw mode, as `set_raw()` does.
+  # @option opts [Variant[Regexp, String[1], Default]] prompt The prompt to expect, as with
+  #   `set_prompt()`. With `default` it's detected by the first `run()`,
+  #   which sends Enter for that, so log in before it.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
   #   command executed. The process executed is terminated on block exit (see
@@ -33,15 +38,15 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @example Spawn a shell and get the hostname
   #   pty::spawn(['/bin/bash', '--norc', '--noediting']) |$pty| {
   #     $pty.set_raw()
-  #     $pty.puts('export PS1="pty::io$ "')
+  #     $pty.send_line('export PS1="pty::io$ "')
   #     $pty.read()
-  #     $pty.set_expected_prompt(/\Rpty::io\$ /)
-  #     $hostname = $pty.pwp('hostname').strip()
+  #     $pty.set_prompt(/\Rpty::io\$ /)
+  #     $hostname = $pty.run('hostname').strip()
   #   }
   #
   dispatch :spawn_with_block do
     param 'Variant[String[1], Array[String[1], 1]]', :cmd
-    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]', :opts
+    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]', :opts
     block_param 'Callable[PTY::IO]', :block
     return_type 'Any'
   end
@@ -58,20 +63,25 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @option opts [String] encoding Encoding used by the command or device, e.g.
   #   `ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
   #   The plan still sends and receives UTF-8 strings.
+  # @option opts [Boolean] debug Enable debug messages on stderr, as `set_debug(true)` does.
+  # @option opts [Boolean] raw Switch the pty to raw mode, as `set_raw()` does.
+  # @option opts [Variant[Regexp, String[1], Default]] prompt The prompt to expect, as with
+  #   `set_prompt()`. With `default` it's detected by the first `run()`,
+  #   which sends Enter for that, so log in before it.
   # @return The PTY::IO object.
   #
   # @example Spawn a shell and get the hostname
   #   $pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
   #   $pty.set_raw()
-  #   $pty.puts('export PS1="pty::io$ "')
+  #   $pty.send_line('export PS1="pty::io$ "')
   #   $pty.read()
-  #   $pty.set_expected_prompt(/\Rpty::io\$ /)
-  #   $hostname = $pty.pwp('hostname').strip()
+  #   $pty.set_prompt(/\Rpty::io\$ /)
+  #   $hostname = $pty.run('hostname').strip()
   #   $pty.close()
   #
   dispatch :spawn do
     param 'Variant[String[1], Array[String[1], 1]]', :cmd
-    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]', :opts
+    optional_param 'Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]', :opts
     return_type 'PTY::IO'
   end
 
@@ -88,9 +98,19 @@ Puppet::Functions.create_function(:'pty::spawn') do
     # A lone string is run by the shell, the [path, argv0] form never is
     argv = cmd.is_a?(String) ? [cmd] : [[cmd.first, cmd.first], *cmd.drop(1)]
     codec = PuppetX::PTY::Codec.new(opts['encoding']) # A bad name must fail before spawning
+    prompt = opts['prompt']
+    prompt = Regexp.new(prompt) if prompt.is_a?(String) # So must a bad regex
     (input, output, pid) = PTY.spawn(opts['env'] || {}, *argv)
     pty_io = PuppetX::PTY::IO.new
     pty_io.private_init(input, output, pid, codec)
+    pty_io.set_debug(true) if opts['debug']
+    pty_io.set_raw if opts['raw']
+    if prompt == :default
+      pty_io.detect_prompt_later
+    elsif prompt
+      pty_io.set_prompt(prompt)
+    end
+    pty_io
   end
 
   # Ensure the function is not called in an `apply()` block
