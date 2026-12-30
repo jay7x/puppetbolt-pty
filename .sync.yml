@@ -8,7 +8,7 @@ Gemfile:
   optional:
     ':test':
       - gem: openbolt
-        version: '~> 5'
+        version: '>= 5'
 .github/workflows/release.yml:
   unmanaged: true
 .github/workflows/prepare_release.yml:
