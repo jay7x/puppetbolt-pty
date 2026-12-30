@@ -26,7 +26,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   The plan still sends and receives UTF-8 strings.
   # @option opts [Boolean] debug Enable debug messages on stderr, as `set_debug(true)` does.
   # @option opts [Boolean] raw Switch the pty to raw mode, as `set_raw()` does.
-  # @option opts [Regexp, String[1], Default] prompt The prompt to expect, as with
+  # @option opts [Variant[Regexp, String[1], Default]] prompt The prompt to expect, as with
   #   `set_prompt()`. With `default` it's detected by the first `run()`,
   #   which sends Enter for that, so log in before it.
   # @param block
@@ -65,7 +65,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   The plan still sends and receives UTF-8 strings.
   # @option opts [Boolean] debug Enable debug messages on stderr, as `set_debug(true)` does.
   # @option opts [Boolean] raw Switch the pty to raw mode, as `set_raw()` does.
-  # @option opts [Regexp, String[1], Default] prompt The prompt to expect, as with
+  # @option opts [Variant[Regexp, String[1], Default]] prompt The prompt to expect, as with
   #   `set_prompt()`. With `default` it's detected by the first `run()`,
   #   which sends Enter for that, so log in before it.
   # @return The PTY::IO object.

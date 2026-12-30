@@ -28,16 +28,24 @@
 #   With `default` the prompt is detected right away by sending Enter, so log in
 #   first. Returns the prompt as a Regexp.
 # @method expect(pattern, opts)
-#   Wait for a pattern to appear (or until timeout expires). Fails if the
-#   process exits first. A String pattern is treated as a regular expression.
+#   Wait for a pattern to appear and return the text received, or Undef if it
+#   doesn't within `timeout` (10 seconds by default). Fails if the process exits
+#   first. A String pattern is treated as a regular expression.
 # @method run(msg, opts)
-#   Send a message, wait for the prompt and return the text received. Fails if
-#   the process exits first, or if a prompt to be detected isn't.
+#   Send a message, wait for the prompt and return the text received. The prompt
+#   is deleted from its end unless `keep_prompt` is true. Returns Undef if there
+#   is no prompt within `timeout` (10 seconds by default). The next call then
+#   waits for that late prompt and discards the output before it, and returns
+#   Undef without sending anything if it doesn't come. `set_prompt()` cancels
+#   the wait. Fails if the process exits first, or if a prompt to be detected
+#   isn't.
 # @method poll(msg, opts)
 #   Repeat `run()` until the block returns a truthy value, and return it. The
 #   block gets the text received (Undef on timeout) and, optionally, the number
-#   of attempts left. Makes 30 attempts 10 seconds apart by default, returns
-#   Undef if all of them fail. Fails if the process exits.
+#   of attempts left after this one, so 0 means the last one. Returns Undef if
+#   all of them fail. Options are `limit` (30 attempts by default), `interval`
+#   between them (10 seconds by default), and `timeout` and `keep_prompt` of
+#   every `run()`. Fails if the process exits.
 # @method type_line(msg, opts)
 #   Send a message by typing a char and waiting for it to be echoed back by
 #   console before typing a next one. Fails if the process exits while typing.

@@ -172,12 +172,22 @@ risk!
 
 `poll()` repeats a command until its block returns a truthy value, and returns
 that value. The block gets the output and, optionally, the number of attempts
-left. It makes 30 attempts 10 seconds apart by default, and returns Undef if all
-of them fail.
+left after this one, so 0 means the last one. It makes 30 attempts 10 seconds
+apart by default, and returns Undef if all of them fail. Set `limit` and
+`interval` to change that. `timeout` and `keep_prompt` are passed to every
+`run()`.
+
+```puppet
+  # Check up to 6 times, 5 seconds apart, until the file says `ready`
+  $status = $pty.poll('cat /tmp/status', { 'limit' => 6, 'interval' => 5 }) |$out, $left| {
+    out::message("Checked the status, ${left} attempt(s) left")
+    $out ? { /ready/ => $out.strip(), default => undef }
+  }
+```
 
 The output is Undef when an attempt times out, and `=~` fails on it. Use a
-selector, as above, which also returns the text rather than `true`. To skip to
-the next attempt use `next`, as `return` leaves the plan.
+selector, as in this example, which also returns the text rather than `true`. To
+skip to the next attempt use `next`, as `return` leaves the plan.
 
 ### Parallel execution
 
