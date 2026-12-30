@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The PTY::IO data type represents an IO-object to communicate via the PTY.
+# The PTY::IO data type represents an IO object to communicate via the PTY.
 # An instance of PTY::IO class is created by the `pty::spawn()` function. In a
 # block form this object is passed to the block as its first parameter. In a
 # non-block form it is returned by the function. This data type is not expected
