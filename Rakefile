@@ -18,8 +18,8 @@ begin
 rescue LoadError
   # only available if gem group releases is installed
 else
-  GCGConfig.user = 'voxpupuli'
-  GCGConfig.project = 'puppet-aptly'
+  GCGConfig.user = 'jay7x'
+  GCGConfig.project = 'openbolt-pty'
 end
 
 desc "Run main 'test' task and report merged results to coveralls"
