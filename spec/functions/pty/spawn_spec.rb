@@ -41,31 +41,31 @@ describe 'pty::spawn' do
       it 'applies the session options' do
         allow(pty_io).to receive(:set_debug)
         allow(pty_io).to receive(:set_raw)
-        allow(pty_io).to receive(:set_expected_prompt)
+        allow(pty_io).to receive(:set_prompt)
         options = { 'debug' => true, 'raw' => true, 'prompt' => '> ' }
         is_expected.to run.with_params('env', options).and_return(pty_io)
         expect(pty_io).to have_received(:set_debug).with(true)
         expect(pty_io).to have_received(:set_raw)
-        expect(pty_io).to have_received(:set_expected_prompt).with(%r{> })
+        expect(pty_io).to have_received(:set_prompt).with(%r{> })
       end
 
       it 'leaves the default prompt to be detected later' do
         allow(pty_io).to receive(:detect_prompt_later)
-        allow(pty_io).to receive(:set_expected_prompt)
+        allow(pty_io).to receive(:set_prompt)
         is_expected.to run.with_params('env', { 'prompt' => :default }).and_return(pty_io)
         expect(pty_io).to have_received(:detect_prompt_later)
-        expect(pty_io).not_to have_received(:set_expected_prompt)
+        expect(pty_io).not_to have_received(:set_prompt)
       end
 
       it 'changes nothing for unset options' do
         allow(pty_io).to receive(:set_debug)
         allow(pty_io).to receive(:set_raw)
-        allow(pty_io).to receive(:set_expected_prompt)
+        allow(pty_io).to receive(:set_prompt)
         options = { 'debug' => nil, 'raw' => nil, 'prompt' => nil }
         is_expected.to run.with_params('env', options).and_return(pty_io)
         expect(pty_io).not_to have_received(:set_debug)
         expect(pty_io).not_to have_received(:set_raw)
-        expect(pty_io).not_to have_received(:set_expected_prompt)
+        expect(pty_io).not_to have_received(:set_prompt)
       end
 
       it 'rejects a bad prompt regex before spawning' do

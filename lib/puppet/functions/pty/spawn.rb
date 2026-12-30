@@ -27,7 +27,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @option opts [Boolean] debug Enable debug messages on stderr, as `set_debug(true)` does.
   # @option opts [Boolean] raw Switch the pty to raw mode, as `set_raw()` does.
   # @option opts [Regexp, String[1], Default] prompt The prompt to expect, as with
-  #   `set_expected_prompt()`. With `default` it's detected by the first `pwp()`,
+  #   `set_prompt()`. With `default` it's detected by the first `run()`,
   #   which sends Enter for that, so log in before it.
   # @param block
   #   The code block, that is using PTY::IO object yielded to talk to the
@@ -38,10 +38,10 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @example Spawn a shell and get the hostname
   #   pty::spawn(['/bin/bash', '--norc', '--noediting']) |$pty| {
   #     $pty.set_raw()
-  #     $pty.puts('export PS1="pty::io$ "')
+  #     $pty.send_line('export PS1="pty::io$ "')
   #     $pty.read()
-  #     $pty.set_expected_prompt(/\Rpty::io\$ /)
-  #     $hostname = $pty.pwp('hostname').strip()
+  #     $pty.set_prompt(/\Rpty::io\$ /)
+  #     $hostname = $pty.run('hostname').strip()
   #   }
   #
   dispatch :spawn_with_block do
@@ -66,17 +66,17 @@ Puppet::Functions.create_function(:'pty::spawn') do
   # @option opts [Boolean] debug Enable debug messages on stderr, as `set_debug(true)` does.
   # @option opts [Boolean] raw Switch the pty to raw mode, as `set_raw()` does.
   # @option opts [Regexp, String[1], Default] prompt The prompt to expect, as with
-  #   `set_expected_prompt()`. With `default` it's detected by the first `pwp()`,
+  #   `set_prompt()`. With `default` it's detected by the first `run()`,
   #   which sends Enter for that, so log in before it.
   # @return The PTY::IO object.
   #
   # @example Spawn a shell and get the hostname
   #   $pty = pty::spawn(['/bin/bash', '--norc', '--noediting'])
   #   $pty.set_raw()
-  #   $pty.puts('export PS1="pty::io$ "')
+  #   $pty.send_line('export PS1="pty::io$ "')
   #   $pty.read()
-  #   $pty.set_expected_prompt(/\Rpty::io\$ /)
-  #   $hostname = $pty.pwp('hostname').strip()
+  #   $pty.set_prompt(/\Rpty::io\$ /)
+  #   $hostname = $pty.run('hostname').strip()
   #   $pty.close()
   #
   dispatch :spawn do
@@ -108,7 +108,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
     if prompt == :default
       pty_io.detect_prompt_later
     elsif prompt
-      pty_io.set_expected_prompt(prompt)
+      pty_io.set_prompt(prompt)
     end
     pty_io
   end

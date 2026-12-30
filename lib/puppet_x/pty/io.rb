@@ -11,7 +11,7 @@ module PuppetX
   module PTY
     # Wrapper class for the pty interaction
     # @method write Write a string as is
-    # @method puts Write a string with line feed appended
+    # @method send_line Write a string with line feed appended
     class IO
       def initialize
         @input = nil
@@ -19,12 +19,12 @@ module PuppetX
         @pid = nil
         @status = nil
         @prompt = nil
-        @detect_prompt = false # Detect the prompt on the next pwp()
+        @detect_prompt = false # Detect the prompt on the next run()
         @debug = false
         @buffer = new_text # Received, but not yet returned to the caller
         @codec = nil
         @received_at = 0
-        @stale_prompts = 0 # Prompts still to come from timed out pwp() calls
+        @stale_prompts = 0 # Prompts still to come from timed out run() calls
         @seen = new_text # Consumed text which may hold a part of such a prompt
       end
 
@@ -45,13 +45,13 @@ module PuppetX
         @debug = debug
       end
 
-      # Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods
+      # Set the prompt to implicitly expect by `run()` and `poll()` methods
       # @param prompt The prompt to expect (as a Regexp, or a String treated as
       #   one), or `default` to detect it now, which sends Enter
       # @return The prompt as a Regexp object
       # @raise Bolt::Error (`pty/prompt-not-detected`) if it isn't detected in 10 seconds
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while detecting it
-      def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
+      def set_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
         @stale_prompts = 0
         @seen = new_text
         return detect_prompt if prompt == :default
@@ -60,7 +60,7 @@ module PuppetX
         @prompt = Regexp.new(prompt)
       end
 
-      # Detect the prompt on the next `pwp()`. Used by `pty::spawn` function, as
+      # Detect the prompt on the next `run()`. Used by `pty::spawn` function, as
       # the command may still be starting or logging in.
       # @api private
       def detect_prompt_later
@@ -119,7 +119,7 @@ module PuppetX
       # Send a message with terminating line feed appended
       # @param msg Message to send
       # @return Undef
-      def puts(msg)
+      def send_line(msg)
         debug_msg '|>', msg
         @output.puts(@codec.encode(msg))
       end
@@ -145,19 +145,19 @@ module PuppetX
       # @return Undef if no prompt was found. The next call then waits for that
       #   late prompt and discards the output before it, and returns Undef
       #   without sending anything if it doesn't come.
-      #   `set_expected_prompt()` cancels the wait.
+      #   `set_prompt()` cancels the wait.
       # @raise Bolt::Error (`pty/child-exited`) if the process exits before the prompt appears
       # @raise Bolt::Error (`pty/prompt-not-detected`) if the prompt is to be
       #   detected and it isn't in 10 seconds, which `timeout` doesn't limit
-      def pwp(msg, opts = {})
-        raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt || @detect_prompt
+      def run(msg, opts = {})
+        raise 'Set prompt to expect with set_prompt() before calling run()' unless @prompt || @detect_prompt
 
         detect_prompt if @detect_prompt
         keep_prompt = opts['keep_prompt'] || false
         deadline = deadline_in(opts['timeout'] || 10)
         return nil unless skip_stale_prompts(deadline)
 
-        fail_on_child_exit(@prompt.inspect) { puts(msg) }
+        fail_on_child_exit(@prompt.inspect) { send_line(msg) }
         match = expect_before(@prompt, deadline)
         unless match
           @stale_prompts += 1
@@ -166,26 +166,28 @@ module PuppetX
         keep_prompt ? match.pre_match + match[0] : match.pre_match
       end
 
-      # Send the message, wait for the prompt, check for the pattern, repeat if not found
+      # Repeat `run()` until the block returns a truthy value
       # @param msg Message to send
-      # @param pattern Pattern to look for in the output
       # @param opts Options hash
-      # @option opts limit How many iterations to do
-      # @option opts interval Time to sleep between iterations
-      # @option opts timeout How long to look for the prompt on every iteration (see `expect()` method)
+      # @option opts limit How many attempts to make, 30 by default
+      # @option opts interval Time to sleep between attempts, 10 seconds by default
+      # @option opts timeout How long to look for the prompt on every attempt (see `expect()` method)
       # @option opts keep_prompt Do not delete prompt from the end of the text received
-      # @return The text received on success
-      # @return Undef if no prompt nor pattern was found
+      # @yieldparam out The text received, or Undef if no prompt was found
+      # @yieldparam left How many attempts are left after this one
+      # @return The first truthy value returned by the block
+      # @return Undef if the block never returned one
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while waiting for the prompt
-      def pwp_until(msg, pattern, opts = {})
-        limit = opts['limit'] || 1
-        interval = opts['interval'] || 10
-        limit.downto(1) do |left|
-          debug_msg '..', "pwp_until() ##{left} attempt(s) left"
-          out = pwp(msg, opts)
-          return out if out&.match? pattern
+      def poll(msg, opts = {})
+        raise ArgumentError, 'poll() requires a block' unless block_given?
 
-          pause(interval) if left > 1
+        interval = opts['interval'] || 10
+        ((opts['limit'] || 30) - 1).downto(0) do |left|
+          debug_msg '..', "poll() #{left} attempt(s) left after this one"
+          result = yield(run(msg, opts), left)
+          return result if result
+
+          pause(interval) if left.positive?
         end
         nil
       end
@@ -199,7 +201,7 @@ module PuppetX
       # @return Original message on success
       # @return Undef if a typed char wasn't echoed back in time
       # @raise Bolt::Error (`pty/child-exited`) if the process exits while typing
-      def type_in(msg, opts = {})
+      def type_line(msg, opts = {})
         timeout = opts['timeout'] || 30
         chars = msg.chars
         encoded = chars.map { |c| @codec.encode(c) } # Fail before anything is typed
@@ -227,12 +229,12 @@ module PuppetX
       # Check the process status
       # @return Undef if process is alive
       # @return Exit code if exited, or 128 + signal number if killed by a signal
-      def check
+      def exit_code
         unless @status
           status = ::PTY.check(@pid, false)
           @status = status unless status&.stopped? # A stopped process is still alive
         end
-        @status && exit_code(@status)
+        @status && status_code(@status)
       end
 
       # Close the streams and terminate the process spawned. It gets SIGKILL if
@@ -242,10 +244,56 @@ module PuppetX
         @input.close
         @output.close
         @status ||= terminate # Don't signal a reaped process, its PID may be reused already
-        exit_code(@status)
+        status_code(@status)
+      end
+
+      # @deprecated Use `set_prompt()`
+      def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
+        deprecated('set_expected_prompt', 'set_prompt')
+        set_prompt(prompt)
+      end
+
+      # @deprecated Use `run()`
+      def pwp(msg, opts = {})
+        deprecated('pwp', 'run')
+        run(msg, opts)
+      end
+
+      # Repeat `run()` until the pattern is found, once by default
+      # @deprecated Use `poll()`
+      # @return The text received on success
+      # @return Undef if no prompt nor pattern was found
+      def pwp_until(msg, pattern, opts = {})
+        deprecated('pwp_until', 'poll')
+        # `limit => 0` sends nothing
+        defaults = { 'limit' => opts['limit'] || 1, 'interval' => opts['interval'] || 10 }
+        poll(msg, opts.merge(defaults)) { |out, _left| out if out&.match?(pattern) }
+      end
+
+      # @deprecated Use `send_line()`
+      def puts(msg)
+        deprecated('puts', 'send_line')
+        send_line(msg)
+      end
+
+      # @deprecated Use `type_line()`
+      def type_in(msg, opts = {})
+        deprecated('type_in', 'type_line')
+        type_line(msg, opts)
+      end
+
+      # @deprecated Use `exit_code()`
+      def check
+        deprecated('check', 'exit_code')
+        exit_code
       end
 
       private
+
+      def deprecated(name, replacement)
+        require 'bolt/logger' # Loaded here to keep the data type usable without Bolt
+        Bolt::Logger.deprecate_once("pty_#{name}", "PTY::IO #{name}() is deprecated, use #{replacement}() instead")
+      end
 
       # How long close() waits after SIGTERM before sending SIGKILL, in seconds.
       # Not a constant, as Bolt may load this file twice.
@@ -253,7 +301,7 @@ module PuppetX
         5
       end
 
-      def exit_code(status)
+      def status_code(status)
         status.exited? ? status.exitstatus : 128 + status.termsig
       end
 
@@ -369,7 +417,7 @@ module PuppetX
         previous = nil
         read_until_quiet(deadline) # Let the pending output end first
         while now < deadline
-          puts('')
+          send_line('')
           break unless fill(deadline) # No reply at all
 
           line = read_until_quiet(deadline).split(%r{[\r\n]}, -1).last.to_s
