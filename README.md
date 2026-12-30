@@ -6,6 +6,7 @@
 1. [Usage](#usage)
 1. [Migrating from 0.5.0](#migrating-from-050)
 1. [Reference](#reference)
+1. [Development](#development)
 
 ## Description
 
@@ -308,6 +309,35 @@ Mind these differences:
 ## Reference
 
 For detailed information on functions and types, see [REFERENCE.md](https://github.com/jay7x/puppetbolt-pty/blob/main/REFERENCE.md).
+
+## Development
+
+### Updating files managed by modulesync
+
+Files with a "Managed by modulesync" header are generated from
+[voxpupuli/modulesync_config](https://github.com/voxpupuli/modulesync_config).
+Don't edit them. Change the overrides in `.sync.yml` and run modulesync.
+
+To apply a new template version or changed overrides:
+
+```sh
+git clone https://github.com/voxpupuli/modulesync_config.git
+cd modulesync_config
+git checkout "$(git tag --list | sort -V | tail -n1)"
+bundle config set --local path .vendor
+bundle install
+
+printf -- '---\n- openbolt-pty\n' > managed_modules.yml
+git clone git@github.com:jay7x/openbolt-pty.git modules/jay7x/openbolt-pty
+git -C modules/jay7x/openbolt-pty switch -c modulesync-update
+bundle exec msync update --offline -n jay7x -f openbolt-pty
+```
+
+`--offline` only rewrites files. Review, commit and push them from
+`modules/jay7x/openbolt-pty`. Commit any `.sync.yml` change there too, since
+modulesync reads it from that directory.
+
+Review the diff for removed gems and deleted files before committing.
 
 ## License
 
