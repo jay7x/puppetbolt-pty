@@ -10,11 +10,11 @@
 ## Description
 
 The module provides resources to spawn a command on a PTY and to interact with
-it from Puppet DSL.
+it from the Puppet DSL.
 
 ## Usage
 
-Use `pty::spawn()` function in an
+Use the `pty::spawn()` function in an
 [OpenBolt](https://docs.openvoxproject.org/openbolt/latest/) plan to spawn a
 command on a newly allocated PTY. In a block form, this function yields a
 PTY::IO object as a block parameter. When the function has no block, it'll
@@ -59,7 +59,7 @@ isn't passed, or is undef, nothing changes.
 * `raw`: `true` switches the PTY to raw mode, like `set_raw()`. The command is
   already running by then, and may set terminal modes of its own.
 * `prompt`: the prompt to expect, like `set_prompt()`. With `default`
-  it's detected (but see WARNING about prompt detection below!)
+  it's detected (but see the WARNING about prompt detection below!)
 
 ```puppet
   pty::spawn(['/bin/bash', '--norc', '--noediting'], { 'raw' => true, 'prompt' => default }) |$pty| {
@@ -96,7 +96,7 @@ mode, send it with `send_line()` and call `set_prompt(default)` again.
 
   # Change PS1 prompt to something we know
   $pty.send_line('export PS1="pty::io$ "')
-  # Read reply and throw it away (wait 0.5 second for more input if any)
+  # Read reply and throw it away (wait 0.5 seconds for more input if any)
   $pty.read(timeout => 0.5)
 
   # Set the prompt to be expected by `run()` and `poll()` methods
@@ -127,7 +127,7 @@ mode, send it with `send_line()` and call `set_prompt(default)` again.
 ### Example 2. Configure remote iDRAC via SSH
 
 **WARNING:** Do not execute this code in your environment until you clearly
-understand what it does. The module authors takes no responsibility for any
+understand what it does. The module authors take no responsibility for any
 damage, loss, or injury resulting from the use or inability to use this example
 code. By using this example code, you acknowledge that you do so at your own
 risk!
@@ -163,7 +163,7 @@ risk!
           out::message("Waiting for ${bios_setup_jid}, ${left} attempt(s) left")
           $out ? { /Message=\[PR19:/ => $out, default => undef }
         }.lest || {
-          fail_plan("Job ${bios_setup_jid} doesn't succeed in time")
+          fail_plan("Job ${bios_setup_jid} didn't succeed in time")
         }
       }
     }

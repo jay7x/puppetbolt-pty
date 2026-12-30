@@ -30,7 +30,7 @@ Puppet::Functions.create_function(:'pty::spawn') do
   #   `set_prompt()`. With `default` it's detected by the first `run()`,
   #   which sends Enter for that, so log in before it.
   # @param block
-  #   The code block, that is using PTY::IO object yielded to talk to the
+  #   The code block, which uses the yielded PTY::IO object to talk to the
   #   command executed. The process executed is terminated on block exit (see
   #   `close()` of PTY::IO).
   # @return Block result.

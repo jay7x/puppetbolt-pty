@@ -10,7 +10,7 @@
 
 ### Data types
 
-* [`PTY::IO`](#PTY--IO): The PTY::IO data type represents an IO-object to communicate via the PTY. An instance of PTY::IO class is created by the `pty::spawn()` funct
+* [`PTY::IO`](#PTY--IO): The PTY::IO data type represents an IO object to communicate via the PTY. An instance of PTY::IO class is created by the `pty::spawn()` funct
 
 ## Functions
 
@@ -73,7 +73,7 @@ which sends Enter for that, so log in before it.
 
 Data type: `Callable[PTY::IO]`
 
-The code block, that is using PTY::IO object yielded to talk to the
+The code block, which uses the yielded PTY::IO object to talk to the
 command executed. The process executed is terminated on block exit (see
 `close()` of PTY::IO).
 
@@ -127,7 +127,7 @@ which sends Enter for that, so log in before it.
 
 ### <a name="PTY--IO"></a>`PTY::IO`
 
-The PTY::IO data type represents an IO-object to communicate via the PTY.
+The PTY::IO data type represents an IO object to communicate via the PTY.
 An instance of PTY::IO class is created by the `pty::spawn()` function. In a
 block form this object is passed to the block as its first parameter. In a
 non-block form it is returned by the function. This data type is not expected

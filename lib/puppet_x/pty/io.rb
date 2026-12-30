@@ -111,7 +111,7 @@ module PuppetX
 
       # Send a message as-is
       # @param msg Message to send
-      # @return Amount of bytes sent
+      # @return Number of bytes sent
       def write(msg)
         @output.write(@codec.encode(msg))
       end
@@ -130,7 +130,7 @@ module PuppetX
       # @param opts Options hash
       # @option opts timeout How long to look for the pattern, in total
       # @return The text received on success
-      # @return Undef if no prompt was found
+      # @return Undef if the pattern was not found
       # @raise Bolt::Error (`pty/child-exited`) if the process exits before the pattern appears
       def expect(pattern, opts = {})
         match = expect_before(Regexp.new(pattern), deadline_in(opts['timeout'] || 10))
@@ -195,7 +195,7 @@ module PuppetX
 
       # Send a message by typing a char and waiting for it to be echoed back by
       # console before typing a next one
-      # @param msg Message to type-in on the pty
+      # @param msg Message to type in on the pty
       # @param opts Options hash
       # @option opts timeout How long to wait for each typed char to be echoed
       #   back, 30 seconds by default. It doesn't limit the total typing time.
@@ -218,7 +218,7 @@ module PuppetX
               return nil unless char && now < deadline
             end
           end
-          # The kernel echoes input even after the child exit, make sure it's alive
+          # The kernel echoes input even after the child exits, make sure it's alive
           deadline = deadline_in(1)
           nil while fill(deadline_in(0)) && now < deadline
           debug_msg '|>', msg
@@ -524,8 +524,8 @@ module PuppetX
         raise Bolt::Error.new("PTY child process exited while waiting for #{waiting_for}", 'pty/child-exited')
       end
 
-      # Print debug message of a kind on stderr
-      # @param kind Message kind (anything actually, but mostly reflex was it received or sent)
+      # Print a debug message of a kind on stderr
+      # @param kind Message kind (anything actually, but mostly reflects whether it was received or sent)
       # @param msg Message to print
       def debug_msg(kind, msg)
         $stderr.write kind, ' ', msg.to_s.dup.force_encoding(Encoding::UTF_8).scrub.tr("\e\n\r ", '␛↴↵␣'), "\n" if @debug
