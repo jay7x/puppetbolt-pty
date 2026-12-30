@@ -366,10 +366,17 @@ describe 'PuppetX::PTY::IO' do
     [false, true].each do |raw|
       it "expects the detected line in #{raw ? 'raw' : 'cooked'} mode" do
         pty_io.set_raw if raw
-        expect(pty_io.set_expected_prompt(:default)).to be_nil
+        expect(pty_io.set_expected_prompt(:default)).to eq(%r{(?:\R|^)P>\ })
         expect(pty_io.pwp('echo hello')).to end_with('hello')
         expect(pty_io.pwp('true').strip).to eq(raw ? '' : 'true')
       end
+    end
+
+    it 'waits for pwp() when asked to detect later' do
+      allow(pty_io).to receive(:puts).and_call_original
+      pty_io.detect_prompt_later
+      expect(pty_io).not_to have_received(:puts)
+      expect(pty_io.pwp('echo hello')).to end_with('hello')
     end
 
     context 'with a child which never repeats a line' do
@@ -378,8 +385,7 @@ describe 'PuppetX::PTY::IO' do
       it 'raises' do
         allow(pty_io).to receive(:detect_timeout).and_return(3)
         pty_io.set_raw
-        pty_io.set_expected_prompt(:default)
-        expect { pty_io.pwp('hello') }.to raise_error(Bolt::Error) { |e| expect(e.kind).to eq('pty/prompt-not-detected') }
+        expect { pty_io.set_expected_prompt(:default) }.to raise_error(Bolt::Error) { |e| expect(e.kind).to eq('pty/prompt-not-detected') }
       end
     end
   end

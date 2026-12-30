@@ -47,14 +47,24 @@ module PuppetX
 
       # Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods
       # @param prompt The prompt to expect (as a Regexp, or a String treated as
-      #   one), or `default` to detect it on the next `pwp()`
+      #   one), or `default` to detect it now, which sends Enter
       # @return The prompt as a Regexp object
-      # @return Undef if it is to be detected
+      # @raise Bolt::Error (`pty/prompt-not-detected`) if it isn't detected in 10 seconds
+      # @raise Bolt::Error (`pty/child-exited`) if the process exits while detecting it
       def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
         @stale_prompts = 0
         @seen = new_text
-        @detect_prompt = prompt == :default
-        @prompt = @detect_prompt ? nil : Regexp.new(prompt)
+        return detect_prompt if prompt == :default
+
+        @detect_prompt = false
+        @prompt = Regexp.new(prompt)
+      end
+
+      # Detect the prompt on the next `pwp()`. Used by `pty::spawn` function, as
+      # the command may still be starting or logging in.
+      # @api private
+      def detect_prompt_later
+        @detect_prompt = true
       end
 
       # Switch the pty to raw mode
@@ -351,6 +361,7 @@ module PuppetX
         @prompt = Regexp.new("(?:\\R|^)#{Regexp.escape(line)}")
         @detect_prompt = false
         debug_msg '..', "Detected prompt: #{@prompt.inspect}"
+        @prompt
       end
 
       # @return The line, or nil on timeout

@@ -49,6 +49,14 @@ describe 'pty::spawn' do
         expect(pty_io).to have_received(:set_expected_prompt).with(%r{> })
       end
 
+      it 'leaves the default prompt to be detected later' do
+        allow(pty_io).to receive(:detect_prompt_later)
+        allow(pty_io).to receive(:set_expected_prompt)
+        is_expected.to run.with_params('env', { 'prompt' => :default }).and_return(pty_io)
+        expect(pty_io).to have_received(:detect_prompt_later)
+        expect(pty_io).not_to have_received(:set_expected_prompt)
+      end
+
       it 'changes nothing for unset options' do
         allow(pty_io).to receive(:set_debug)
         allow(pty_io).to receive(:set_raw)

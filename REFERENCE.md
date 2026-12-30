@@ -207,10 +207,10 @@ Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Vari
 
 Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
 A String is treated as a regular expression, so escape special characters.
-With `default` the prompt is detected by the next `pwp()`, which sends Enter
-for that, so log in first. Returns Undef then.
+With `default` the prompt is detected right away by sending Enter, so log in
+first. Returns the prompt as a Regexp.
 
-Returns: `Optional[Regexp]`
+Returns: `Regexp`
 
 ##### `param1`
 

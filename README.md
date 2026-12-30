@@ -66,15 +66,15 @@ isn't passed, or is undef, nothing changes.
 
 ### Prompt detection
 
-**WARNING:** With `'prompt' => default` or `set_expected_prompt(default)`, the
-next `pwp()` sends Enter to detect the prompt. Finish logging in with `expect()`
-and `puts()` before calling it. At a password prompt, Enter submits an empty
-password, which may be detected as the prompt and can count towards account
-lockout.
+**WARNING:** Detecting the prompt sends Enter. `set_expected_prompt(default)`
+does it right away, and `'prompt' => default` on the first `pwp()`. Finish
+logging in with `expect()` and `puts()` before that. At a password prompt, Enter
+submits an empty password, which may be detected as the prompt and can count
+towards account lockout.
 
 Enter is sent until two replies in a row end with the same line, which takes a
 couple of seconds. That line is then expected literally at the start of a line.
-If no prompt is detected in 10 seconds, `pwp()` fails with a
+If no prompt is detected in 10 seconds, it fails with a
 `pty/prompt-not-detected` error.
 
 Use an explicit regular expression if the prompt has a changing part, such as a

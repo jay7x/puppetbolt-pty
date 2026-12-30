@@ -105,7 +105,11 @@ Puppet::Functions.create_function(:'pty::spawn') do
     pty_io.private_init(input, output, pid, codec)
     pty_io.set_debug(true) if opts['debug']
     pty_io.set_raw if opts['raw']
-    pty_io.set_expected_prompt(prompt) if prompt
+    if prompt == :default
+      pty_io.detect_prompt_later
+    elsif prompt
+      pty_io.set_expected_prompt(prompt)
+    end
     pty_io
   end
 

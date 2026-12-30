@@ -19,7 +19,7 @@ describe 'PTY::IO data type' do
   end
 
   it 'declares all public methods' do
-    public_methods = PuppetX::PTY::IO.public_instance_methods(false) - [:private_init]
+    public_methods = PuppetX::PTY::IO.public_instance_methods(false) - %i[private_init detect_prompt_later]
     expect(functions.keys).to include(*public_methods.map(&:to_s))
   end
 
