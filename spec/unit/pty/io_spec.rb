@@ -357,6 +357,33 @@ describe 'PuppetX::PTY::IO' do
     end
   end
 
+  context 'when detecting the prompt' do
+    let(:pty_io) { spawn_sh(script) }
+    let(:script) { 'PS1="P> " exec /bin/sh -i' }
+
+    after { pty_io.close }
+
+    [false, true].each do |raw|
+      it "expects the detected line in #{raw ? 'raw' : 'cooked'} mode" do
+        pty_io.set_raw if raw
+        expect(pty_io.set_expected_prompt(:default)).to be_nil
+        expect(pty_io.pwp('echo hello')).to end_with('hello')
+        expect(pty_io.pwp('true').strip).to eq(raw ? '' : 'true')
+      end
+    end
+
+    context 'with a child which never repeats a line' do
+      let(:script) { 'i=0; while read -r _; do i=$((i+1)); printf "%s> " "$i"; done' }
+
+      it 'raises' do
+        allow(pty_io).to receive(:detect_timeout).and_return(3)
+        pty_io.set_raw
+        pty_io.set_expected_prompt(:default)
+        expect { pty_io.pwp('hello') }.to raise_error(Bolt::Error) { |e| expect(e.kind).to eq('pty/prompt-not-detected') }
+      end
+    end
+  end
+
   context 'with a prompt using a lookahead' do
     let(:pty_io) { spawn_sh('printf "hi\\nP> "; sleep 5') }
 

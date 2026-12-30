@@ -25,12 +25,14 @@
 # @method set_expected_prompt(prompt)
 #   Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
 #   A String is treated as a regular expression, so escape special characters.
+#   With `default` the prompt is detected by the next `pwp()`, which sends Enter
+#   for that, so log in first. Returns Undef then.
 # @method expect(pattern, opts)
 #   Wait for a pattern to appear (or until timeout expires). Fails if the
 #   process exits first. A String pattern is treated as a regular expression.
 # @method pwp(msg, opts)
 #   Send a message, wait for the prompt and return the text received. Fails if
-#   the process exits first.
+#   the process exits first, or if a prompt to be detected isn't.
 # @method pwp_until(msg, pattern, opts)
 #   Send the message, wait for the prompt, check for the pattern, repeat if not
 #   found. Fails if the process exits while waiting for the prompt.
@@ -63,7 +65,7 @@ Puppet::DataTypes.create_type(:'PTY::IO') do
         }],
         0, 1], String
       ],
-      set_expected_prompt => Callable[[Variant[Regexp, String]], Regexp],
+      set_expected_prompt => Callable[[Variant[Regexp, String, Default]], Optional[Regexp]],
       expect => Callable[[
         Variant[Regexp, String[1]],
         Struct[{

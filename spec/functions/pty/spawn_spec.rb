@@ -38,6 +38,33 @@ describe 'pty::spawn' do
         expect(PTY).to have_received(:spawn).with({}, 'echo a; echo b')
       end
 
+      it 'applies the session options' do
+        allow(pty_io).to receive(:set_debug)
+        allow(pty_io).to receive(:set_raw)
+        allow(pty_io).to receive(:set_expected_prompt)
+        options = { 'debug' => true, 'raw' => true, 'prompt' => '> ' }
+        is_expected.to run.with_params('env', options).and_return(pty_io)
+        expect(pty_io).to have_received(:set_debug).with(true)
+        expect(pty_io).to have_received(:set_raw)
+        expect(pty_io).to have_received(:set_expected_prompt).with(%r{> })
+      end
+
+      it 'changes nothing for unset options' do
+        allow(pty_io).to receive(:set_debug)
+        allow(pty_io).to receive(:set_raw)
+        allow(pty_io).to receive(:set_expected_prompt)
+        options = { 'debug' => nil, 'raw' => nil, 'prompt' => nil }
+        is_expected.to run.with_params('env', options).and_return(pty_io)
+        expect(pty_io).not_to have_received(:set_debug)
+        expect(pty_io).not_to have_received(:set_raw)
+        expect(pty_io).not_to have_received(:set_expected_prompt)
+      end
+
+      it 'rejects a bad prompt regex before spawning' do
+        is_expected.to run.with_params('env', { 'prompt' => '(' }).and_raise_error(RegexpError)
+        expect(PTY).not_to have_received(:spawn)
+      end
+
       it 'passes the environment variables' do
         env = { 'FOO' => 'bar', 'HOME' => nil }
         is_expected.to run.with_params('env', { 'env' => env }).and_return(pty_io)

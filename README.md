@@ -47,6 +47,40 @@ works with UTF-8 strings, the module converts them both ways:
 Sending a character the encoding can't represent fails with a
 `pty/encoding-error`. Invalid bytes received are replaced by U+FFFD.
 
+### Session options
+
+These `pty::spawn()` options save calling the matching methods. When an option
+isn't passed, or is undef, nothing changes.
+
+* `debug`: `true` enables debug messages on stderr, like `set_debug(true)`.
+* `raw`: `true` switches the PTY to raw mode, like `set_raw()`. The command is
+  already running by then, and may set terminal modes of its own.
+* `prompt`: the prompt to expect, like `set_expected_prompt()`. With `default`
+  it's detected (but see WARNING about prompt detection below!)
+
+```puppet
+  pty::spawn(['/bin/bash', '--norc', '--noediting'], { 'raw' => true, 'prompt' => default }) |$pty| {
+    $pty.pwp('hostname').strip()
+  }
+```
+
+### Prompt detection
+
+**WARNING:** With `'prompt' => default` or `set_expected_prompt(default)`, the
+next `pwp()` sends Enter to detect the prompt. Finish logging in with `expect()`
+and `puts()` before calling it. At a password prompt, Enter submits an empty
+password, which may be detected as the prompt and can count towards account
+lockout.
+
+Enter is sent until two replies in a row end with the same line, which takes a
+couple of seconds. That line is then expected literally at the start of a line.
+If no prompt is detected in 10 seconds, `pwp()` fails with a
+`pty/prompt-not-detected` error.
+
+Use an explicit regular expression if the prompt has a changing part, such as a
+clock. If a command changes the prompt, for example by entering a configuration
+mode, send it with `puts()` and call `set_expected_prompt(default)` again.
+
 ### Example 1. Talk to a local shell
 
 ```puppet

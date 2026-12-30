@@ -19,6 +19,7 @@ module PuppetX
         @pid = nil
         @status = nil
         @prompt = nil
+        @detect_prompt = false # Detect the prompt on the next pwp()
         @debug = false
         @buffer = new_text # Received, but not yet returned to the caller
         @codec = nil
@@ -45,12 +46,15 @@ module PuppetX
       end
 
       # Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods
-      # @param prompt The prompt to expect (as a Regexp, or a String treated as one)
+      # @param prompt The prompt to expect (as a Regexp, or a String treated as
+      #   one), or `default` to detect it on the next `pwp()`
       # @return The prompt as a Regexp object
+      # @return Undef if it is to be detected
       def set_expected_prompt(prompt) # rubocop:disable Naming/AccessorMethodName
         @stale_prompts = 0
         @seen = new_text
-        @prompt = Regexp.new(prompt)
+        @detect_prompt = prompt == :default
+        @prompt = @detect_prompt ? nil : Regexp.new(prompt)
       end
 
       # Switch the pty to raw mode
@@ -133,9 +137,12 @@ module PuppetX
       #   without sending anything if it doesn't come.
       #   `set_expected_prompt()` cancels the wait.
       # @raise Bolt::Error (`pty/child-exited`) if the process exits before the prompt appears
+      # @raise Bolt::Error (`pty/prompt-not-detected`) if the prompt is to be
+      #   detected and it isn't in 10 seconds, which `timeout` doesn't limit
       def pwp(msg, opts = {})
-        raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt
+        raise 'Set prompt to expect with set_expected_prompt() before calling pwp()' unless @prompt || @detect_prompt
 
+        detect_prompt if @detect_prompt
         keep_prompt = opts['keep_prompt'] || false
         deadline = deadline_in(opts['timeout'] || 10)
         return nil unless skip_stale_prompts(deadline)
@@ -318,6 +325,55 @@ module PuppetX
       # How long to wait for the rest of a character before giving it up, in seconds
       def stall_timeout
         1
+      end
+
+      # How long to look for the prompt to detect, in seconds
+      def detect_timeout
+        10
+      end
+
+      # How long the output has to be silent to be considered complete, in seconds
+      def quiet_time
+        1
+      end
+
+      # Send Enter until two replies in a row end with the same line, and expect
+      # that line as the prompt from now on
+      def detect_prompt
+        deadline = deadline_in(detect_timeout)
+        line = fail_on_child_exit('the prompt to be detected') { repeated_line(deadline) }
+        unless line
+          require 'bolt/error' # Loaded here to keep the data type usable without Bolt
+          raise Bolt::Error.new("No prompt detected in #{detect_timeout} seconds", 'pty/prompt-not-detected')
+        end
+
+        # The line break before the prompt is not a part of the output
+        @prompt = Regexp.new("(?:\\R|^)#{Regexp.escape(line)}")
+        @detect_prompt = false
+        debug_msg '..', "Detected prompt: #{@prompt.inspect}"
+      end
+
+      # @return The line, or nil on timeout
+      def repeated_line(deadline)
+        previous = nil
+        read_until_quiet(deadline) # Let the pending output end first
+        while now < deadline
+          puts('')
+          break unless fill(deadline) # No reply at all
+
+          line = read_until_quiet(deadline).split(%r{[\r\n]}, -1).last.to_s
+          return line if line == previous && !line.strip.empty?
+
+          previous = line
+        end
+        nil
+      end
+
+      def read_until_quiet(deadline)
+        nil while fill([deadline, now + quiet_time].min) && now < deadline
+        text = consume(@buffer.length)
+        debug_msg '<|', text
+        text
       end
 
       # Wait for input until the deadline and add it to the buffer

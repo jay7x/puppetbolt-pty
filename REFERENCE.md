@@ -23,7 +23,7 @@ Spawns the specified command on a newly allocated pty.
 **NOTE:** This function is designed to be used in a Bolt plan (not available
 in `apply()` block). See PTY::IO DataType documentation for more details.
 
-#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]] $opts, Callable[PTY::IO] &$block)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]] $opts, Callable[PTY::IO] &$block)`
 
 Spawns the specified command on a newly allocated pty (block form).
 
@@ -52,7 +52,7 @@ a command line string, run by the shell if it uses shell syntax.
 
 ##### `opts`
 
-Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]]`
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]]`
 
 Options hash.
 
@@ -63,6 +63,11 @@ inherited ones. Undef value removes a variable.
 * **encoding** `String`: Encoding used by the command or device, e.g.
 `ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
 The plan still sends and receives UTF-8 strings.
+* **debug** `Boolean`: Enable debug messages on stderr, as `set_debug(true)` does.
+* **raw** `Boolean`: Switch the pty to raw mode, as `set_raw()` does.
+* **prompt** `Regexp`: The prompt to expect, as with
+`set_expected_prompt()`. With `default` it's detected by the first `pwp()`,
+which sends Enter for that, so log in before it.
 
 ##### `&block`
 
@@ -72,7 +77,7 @@ The code block, that is using PTY::IO object yielded to talk to the
 command executed. The process executed is terminated on block exit (see
 `close()` of PTY::IO).
 
-#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]] $opts)`
+#### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]] $opts)`
 
 Spawns the specified command on a newly allocated pty (non-block form).
 
@@ -101,7 +106,7 @@ a command line string, run by the shell if it uses shell syntax.
 
 ##### `opts`
 
-Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]]}]]`
+Data type: `Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]]`
 
 Options hash.
 
@@ -112,6 +117,11 @@ inherited ones. Undef value removes a variable.
 * **encoding** `String`: Encoding used by the command or device, e.g.
 `ISO-8859-1` or `CP866`, `UTF-8` by default. It has to be ASCII compatible.
 The plan still sends and receives UTF-8 strings.
+* **debug** `Boolean`: Enable debug messages on stderr, as `set_debug(true)` does.
+* **raw** `Boolean`: Switch the pty to raw mode, as `set_raw()` does.
+* **prompt** `Regexp`: The prompt to expect, as with
+`set_expected_prompt()`. With `default` it's detected by the first `pwp()`,
+which sends Enter for that, so log in before it.
 
 ## Data types
 
@@ -197,12 +207,14 @@ Data type: `Struct[{'maxlen' => Optional[Integer[1]], 'timeout' => Optional[Vari
 
 Set the prompt to implicitly expect by `pwp()` and `pwp_until()` methods.
 A String is treated as a regular expression, so escape special characters.
+With `default` the prompt is detected by the next `pwp()`, which sends Enter
+for that, so log in first. Returns Undef then.
 
-Returns: `Regexp`
+Returns: `Optional[Regexp]`
 
 ##### `param1`
 
-Data type: `Variant[Regexp, String]`
+Data type: `Variant[Regexp, String, Default]`
 
 
 
@@ -232,7 +244,7 @@ Data type: `Struct[{'timeout' => Optional[Variant[Integer[0], Float[0.0]]]}]`
 #### `PTY::IO.pwp(param1, param2)`
 
 Send a message, wait for the prompt and return the text received. Fails if
-the process exits first.
+the process exits first, or if a prompt to be detected isn't.
 
 Returns: `Variant[String, Undef]`
 
