@@ -20,7 +20,7 @@ Type: Ruby 4.x API
 
 Spawns the specified command on a newly allocated pty.
 
-**NOTE:** This function is designed to be used in a Bolt plan (not available
+**NOTE:** This function is designed to be used in an OpenBolt plan (not available
 in `apply()` block). See PTY::IO DataType documentation for more details.
 
 #### `pty::spawn(Variant[String[1], Array[String[1], 1]] $cmd, Optional[Struct[{env => Optional[Hash[String[1], Optional[String]]], encoding => Optional[String[1]], debug => Optional[Boolean], raw => Optional[Boolean], prompt => Optional[Variant[Regexp, String[1], Default]]}]] $opts, Callable[PTY::IO] &$block)`

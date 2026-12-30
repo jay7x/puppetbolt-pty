@@ -14,7 +14,7 @@ describe 'pty::spawn' do
 
   include BoltSpec::BoltContext
 
-  # This function should always be tested in the Bolt context
+  # This function should always be tested in the OpenBolt context
   around do |example|
     in_bolt_context do
       example.run
