@@ -123,6 +123,7 @@ module PuppetX
         debug_msg '|>', msg
         @output.puts(@codec.encode(msg))
       end
+      alias puts send_line
 
       # Wait for a pattern to appear (or until timeout expires)
       # @param pattern Pattern to look for (as a Regexp, or a String treated as one)
@@ -268,12 +269,6 @@ module PuppetX
         # `limit => 0` sends nothing
         defaults = { 'limit' => opts['limit'] || 1, 'interval' => opts['interval'] || 10 }
         poll(msg, opts.merge(defaults)) { |out, _left| out if out&.match?(pattern) }
-      end
-
-      # @deprecated Use `send_line()`
-      def puts(msg)
-        deprecated('puts', 'send_line')
-        send_line(msg)
       end
 
       # @deprecated Use `type_line()`

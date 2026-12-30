@@ -186,6 +186,20 @@ Data type: `String`
 
 
 
+### <a name="puts"></a>`puts`
+
+#### `PTY::IO.puts(param1)`
+
+Alias of `send_line()`.
+
+Returns: `Undef`
+
+##### `param1`
+
+Data type: `String`
+
+
+
 ### <a name="read"></a>`read`
 
 #### `PTY::IO.read(param1)`
@@ -372,20 +386,6 @@ Data type: `Variant[Regexp, String[1]]`
 ##### `param3`
 
 Data type: `Struct[{'interval' => Optional[Variant[Integer[0], Float[0.0]]], 'limit' => Optional[Integer[0]], 'timeout' => Optional[Variant[Integer[0], Float[0.0]]], 'keep_prompt' => Optional[Boolean]}]`
-
-
-
-### <a name="puts"></a>`puts`
-
-#### `PTY::IO.puts(param1)`
-
-Deprecated, use `send_line()`.
-
-Returns: `Undef`
-
-##### `param1`
-
-Data type: `String`
 
 
 

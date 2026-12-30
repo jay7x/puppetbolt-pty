@@ -19,6 +19,8 @@
 #   as is a multibyte character stalled for more than a second.
 # @method send_line(msg)
 #   Send a message with terminating line feed appended.
+# @method puts(msg)
+#   Alias of `send_line()`.
 # @method read(opts)
 #   Read the input if any. Returns an empty string if there is none, including
 #   after the process has exited.
@@ -58,8 +60,6 @@
 # @method pwp_until(msg, pattern, opts)
 #   Deprecated, use `poll()`. Repeats the command until the pattern is found,
 #   once by default.
-# @method puts(msg)
-#   Deprecated, use `send_line()`.
 # @method type_in(msg, opts)
 #   Deprecated, use `type_line()`.
 # @method check

@@ -261,13 +261,13 @@ attempts send nothing, whatever `limit` is.
 
 Version 1.0.0 renames several PTY::IO methods. The old names still work in 1.x,
 with a deprecation warning.
+`puts()` stays as an alias of `send_line()`, without a warning.
 
 | Old | New |
 |-----|-----|
 | `set_expected_prompt()` | `set_prompt()` |
 | `pwp()` | `run()` |
 | `pwp_until()` | `poll()` |
-| `puts()` | `send_line()` |
 | `type_in()` | `type_line()` |
 | `check()` | `exit_code()` |
 
