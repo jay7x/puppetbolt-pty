@@ -1,4 +1,4 @@
-# `pty` Puppet Bolt module
+# `pty` [OpenBolt](https://docs.openvoxproject.org/openbolt/latest/) module
 
 ## Table of Contents
 
@@ -14,10 +14,12 @@ it from Puppet DSL.
 
 ## Usage
 
-Use `pty::spawn()` function in a Bolt plan to spawn a command on a newly
-allocated PTY. In a block form, this function yields a PTY::IO object as a
-block parameter. When the function has no block, it'll return a PTY::IO object.
-Use the PTY::IO object to interact with the process spawned.
+Use `pty::spawn()` function in an
+[OpenBolt](https://docs.openvoxproject.org/openbolt/latest/) plan to spawn a
+command on a newly allocated PTY. In a block form, this function yields a
+PTY::IO object as a block parameter. When the function has no block, it'll
+return a PTY::IO object. Use the PTY::IO object to interact with the process
+spawned.
 
 The command can be given in two forms:
 

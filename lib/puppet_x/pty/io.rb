@@ -291,7 +291,7 @@ module PuppetX
       end
 
       # How long close() waits after SIGTERM before sending SIGKILL, in seconds.
-      # Not a constant, as Bolt may load this file twice.
+      # Not a constant, as OpenBolt may load this file twice.
       def kill_timeout
         5
       end
@@ -335,7 +335,7 @@ module PuppetX
         String.new(encoding: Encoding::UTF_8)
       end
 
-      # The Bolt executor, if other plan fibers can run while this one waits
+      # The OpenBolt executor, if other plan fibers can run while this one waits
       def parallel_executor
         return unless defined?(Puppet)
 
@@ -359,7 +359,7 @@ module PuppetX
         value
       end
 
-      # How long to block all fibers before giving up this one, in seconds. Bolt
+      # How long to block all fibers before giving up this one, in seconds. OpenBolt
       # may take 0.5s to resume a fiber, so quick replies are awaited in place.
       def grace
         0.1

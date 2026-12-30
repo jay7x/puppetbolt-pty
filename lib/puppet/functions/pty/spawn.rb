@@ -8,7 +8,7 @@ require 'puppet_x/pty/io'
 #
 # Spawns the specified command on a newly allocated pty.
 #
-# **NOTE:** This function is designed to be used in a Bolt plan (not available
+# **NOTE:** This function is designed to be used in an OpenBolt plan (not available
 # in `apply()` block). See PTY::IO DataType documentation for more details.
 #
 Puppet::Functions.create_function(:'pty::spawn') do
